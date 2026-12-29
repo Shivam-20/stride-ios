@@ -83,23 +83,27 @@ enum Engagement {
     /// An unfinished current day doesn't break yesterday's streak. Missing
     /// completed days don't count. Goal changes intentionally recalculate history.
     static func streaks(_ days: [Date: Int], goal: Int, now: Date = Date(),
-                        calendar: Calendar = .current) -> (current: Int, longest: Int) {
+                        calendar: Calendar = .current, recoveryDays: Set<Date> = []) -> (current: Int, longest: Int) {
         let threshold = max(1, goal)
         let today = calendar.startOfDay(for: now)
         let qualified = Set(days.filter { $0.key <= today && $0.value >= threshold }.map(\.key))
+        let rests = Set(recoveryDays.filter { $0 <= now && $0.timeIntervalSinceReferenceDate.isFinite }
+            .map { calendar.startOfDay(for: $0) }).subtracting(qualified)
+        let covered = qualified.union(rests)
         guard !qualified.isEmpty else { return (0, 0) }
-        var day = qualified.contains(today) ? today : (calendar.date(byAdding: .day, value: -1, to: today) ?? today)
+        var day = covered.contains(today) ? today : (calendar.date(byAdding: .day, value: -1, to: today) ?? today)
         var current = 0
-        while qualified.contains(day) {
-            current += 1
+        while covered.contains(day) {
+            if qualified.contains(day) { current += 1 }
             guard let previous = calendar.date(byAdding: .day, value: -1, to: day), previous < day else { break }
             day = previous
         }
         var longest = 0
         var run = 0
         var previous: Date?
-        for date in qualified.sorted() {
-            run = previous.flatMap { calendar.date(byAdding: .day, value: 1, to: $0) } == date ? run + 1 : 1
+        for date in covered.sorted() {
+            if previous.flatMap({ calendar.date(byAdding: .day, value: 1, to: $0) }) != date { run = 0 }
+            if qualified.contains(date) { run += 1 }
             longest = max(longest, run)
             previous = date
         }

@@ -153,6 +153,7 @@ struct SettingsView: View {
                 Button { replayWelcome = true } label: { Label("Replay welcome experience", systemImage: "sparkles") }
             }
             Section("Activity tools") {
+                NavigationLink { LifeView() } label: { Label("Stride Life", systemImage: "tree.fill") }
                 NavigationLink { AdventuresView(initialSection: .world) } label: { Label("Adventures & walking world", systemImage: "tree.fill") }
                 NavigationLink { OfflineMapsView() } label: { Label("Offline map areas", systemImage: "arrow.down.circle") }
                 NavigationLink { ShortcutSettingsView() } label: { Label("Siri & Shortcuts", systemImage: "bolt.fill") }
@@ -164,7 +165,7 @@ struct SettingsView: View {
                 NavigationLink { CompanionSettingsView() } label: { Label("Widgets, Live Activities & Watch", systemImage: "applewatch") }
             }
             Section("About") {
-                LabeledContent("Version", value: "2.3")
+                LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "2.4")
                 LabeledContent("Step source", value: "iPhone motion sensor")
                 LabeledContent("Route source", value: "iPhone GPS")
             }

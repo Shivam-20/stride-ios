@@ -56,7 +56,7 @@ final class AdventureStore: ObservableObject {
 
     func start(_ journey: VirtualJourney, now: Date = Date()) { change { try $0.start(journey, now: now) } }
     func pause(now: Date = Date()) { change { try $0.pause(now: now) } }
-    func place(_ decoration: GardenDecoration, earned: Int) { change { try $0.place(decoration, earned: earned) } }
+    func place(_ decoration: GardenDecoration, earned: Int, plus: Bool = false) { change { try $0.place(decoration, earned: earned, plus: plus) } }
     func remove(at index: Int) { change { try $0.remove(at: index) } }
     func clearError() { if !unavailable { error = nil } }
 }

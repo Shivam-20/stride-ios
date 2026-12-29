@@ -25,6 +25,7 @@ enum AdventureSection: String, CaseIterable, Identifiable {
 @MainActor
 struct AdventuresView: View {
     @EnvironmentObject private var history: WorkoutStore
+    @EnvironmentObject private var life: LifeStore
     @EnvironmentObject private var motion: DailyMotionStore
     @EnvironmentObject private var adventures: AdventureStore
     @AppStorage("stepGoal") private var goal = 8000
@@ -45,7 +46,7 @@ struct AdventuresView: View {
         let archive = history.adventureData
         let now = Date()
         let days = Engagement.dailySteps(history.archive, todaySteps: motion.steps, now: now)
-        let streak = Engagement.streaks(days, goal: goal, now: now)
+        let streak = Engagement.streaks(days, goal: goal, now: now, recoveryDays: life.state.recoveryDays)
         let summary = AdventureRules.summarize(archive.activities, deleted: history.archive.deletedWorkoutIDs,
                                               dailySteps: days, bestStreak: streak.longest, now: now)
         ScrollView {
@@ -280,7 +281,7 @@ struct AdventuresView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Meadow home").font(.headline)
-                        Text("\(state.filledPlots) of \(AdventureState.plotCount) spaces built").font(.caption).foregroundStyle(.secondary)
+                        Text("\(state.filledPlots) of \(state.plots.count) spaces built").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     Label(available.formatted(), systemImage: "leaf.fill").font(.title3.bold()).foregroundStyle(Theme.accent)
@@ -307,7 +308,7 @@ struct AdventuresView: View {
                         }
                     }
                 }.padding(10).background(Theme.soft, in: RoundedRectangle(cornerRadius: 18))
-                ProgressView(value: Double(state.filledPlots), total: Double(AdventureState.plotCount)).tint(Theme.accent)
+                ProgressView(value: Double(state.filledPlots), total: Double(state.plots.count)).tint(Theme.accent)
             }.padding(15).background(Theme.card, in: RoundedRectangle(cornerRadius: 20))
             HStack(spacing: 10) {
                 MetricCard(title: "Leaves earned", value: earned.formatted(), unit: "lifetime retained", icon: "leaf")
@@ -320,7 +321,7 @@ struct AdventuresView: View {
             VStack(alignment: .leading, spacing: 10) {
                 SectionTitle(title: "Build your world")
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
-                    ForEach(GardenDecoration.allCases) { item in
+                    ForEach(GardenDecoration.allCases.filter { !$0.requiresPlus }) { item in
                         Button {
                             withAnimation(reduceMotion ? nil : .spring(response: 0.35)) { adventures.place(item, earned: earned) }
                         } label: {
@@ -331,8 +332,8 @@ struct AdventuresView: View {
                             }.padding(13).frame(maxWidth: .infinity, alignment: .leading)
                                 .background(Theme.soft, in: RoundedRectangle(cornerRadius: 13))
                         }.buttonStyle(.plain)
-                            .disabled(changeDisabled || available < item.cost || state.filledPlots == AdventureState.plotCount)
-                            .opacity(available < item.cost || state.filledPlots == AdventureState.plotCount ? 0.55 : 1)
+                            .disabled(changeDisabled || available < item.cost || !state.canPlace(plus: false))
+                            .opacity(available < item.cost || !state.canPlace(plus: false) ? 0.55 : 1)
                             .accessibilityLabel("Place \(item.title), \(item.cost) leaves")
                     }
                 }
@@ -343,7 +344,7 @@ struct AdventuresView: View {
     }
 
     private func plotColor(_ item: GardenDecoration) -> Color {
-        switch item { case .oak: return Theme.accent; case .flowers: return .pink; case .pond: return .blue; case .bench: return .brown }
+        switch item { case .oak: return Theme.accent; case .flowers: return .pink; case .pond: return .blue; case .bench, .cottage, .bridge: return .brown; case .pine: return Theme.accent; case .fox, .lantern: return .orange; case .windmill: return .gray }
     }
 
     private func records(summary: AdventureRules.Summary) -> some View {

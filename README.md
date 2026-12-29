@@ -1,6 +1,6 @@
 # Stride — iPhone step and route tracker
 
-Stride 2.3 is a native iPhone app written with SwiftUI, with an offline-first design and optional paid Stride Plus cloud synchronization. Minimum deployment target: iOS 17.0. The free mode needs no account, app-owned server, API key, or HealthKit entitlement.
+Stride 2.4 is a native iPhone app written with SwiftUI, with an offline-first design and optional paid Stride Plus cloud synchronization. Minimum deployment target: iOS 17.0. The free mode needs no account, app-owned server, API key, or HealthKit entitlement.
 
 ## Membership modes
 
@@ -145,6 +145,20 @@ python3 Tests/verify_project.py
 The project was created and structurally checked in a Linux environment. The iOS SDK and Xcode were not available, so Swift compilation, simulator launch, device testing, and code signing have not been performed. Xcode may expose issues requiring changes. This archive contains source code, not a signed IPA.
 
 GPS results are approximate and depend on the device, permissions, and reception. Background tracking is subject to iOS lifecycle and authorization rules. An unfinished walk can recover through its last successful checkpoint, but the most recent unsaved interval can be lost on abrupt termination, and recovery cannot track movement while the process was stopped. No HealthKit integration, standalone Apple Watch fitness recording, calorie estimates, guaranteed offline map-tile downloads, turn-by-turn navigation, or App Store submission is included. Cloud sync client/server code is included, but deployment, subscription purchase, real account sign-in and multi-device cloud tests have not been performed. Server archive tests and syntax checks passed; no dependency installation or real DB/Apple API integration test has been performed.
+
+## Stride 2.4 — Life
+
+Open **Stride Life** from Today or Profile (Explore also links directly to nearby exploration). Its five-screen bottom navigation preserves the original Today, Track, Explore, Challenges and Profile tabs. Life reads the retained activity archive, current sensor readings, and the existing Adventures progress; empty histories have empty states, not synthetic activity data.
+
+- **Walking world:** the existing garden expands into Greenhaven with an original isometric tile illustration, four seasonal themes, buildings and companions, and one shared leaf balance. Every 20 km of retained distance advances a level. Six free slots; verified Plus grants twelve slots and fox/windmill decorations. All leaves are earned by walking/running, never purchased. Existing placement data and prices are preserved; revoked entitlements prevent new premium placements but never confiscate existing decorations. Removal returns the original cost subject to retained earnings.
+- **Memories:** month-by-month actual activity timeline, monthly recap (activities beginning in the selected local month), route thumbnails, optional one-photo attachment per activity via Apple's photo picker, and shareable summary images using the system share sheet. Attachments are downsampled to 1024px, re-encoded without original metadata, written to a protected backup-excluded folder, and removed when the corresponding retained activity is deleted. Summary shares omit photos and GPS coordinates. Photo attachments and Life preferences are local only; existing optional Plus archive sync can restore activity-derived memories but **not** attachments or preferences.
+- **Coach:** current daily steps, shared goal settings, seven-day measured-step trend, current streak, one optional recovery day per rolling seven days (preserves streak but adds no goal day), and a challenge after explicit join. Free counts three saved walks; Plus adapts a suggested comfortable duration from the median of recorded walks over 28 days, capped at 30 minutes, and counts three days meeting it. Missing sensor data stays missing. No medical advice or automatic goal changes. Challenge progress resets with the local calendar week; recovery decisions are local.
+- **Explore:** visit frequency heatmap and local 9×9 grid centered on the latest saved cell; optional Apple Maps overlay. Adjacent unvisited cells are not directions or guaranteed accessible. Suggested repeat walks are real saved walk routes with valid GPS fixes, ranked by start distance within 5 km of last recorded fix, not the current physical location. Save a route by existing workout ID, and see the five-new-cell rolling seven-day challenge. No online routing API, synthetic route, or automatic GPS permission request.
+- **Passport:** six milestones, journey stamps from actual completed journey distance, quarterly 25 km trophy (calendar quarter), shareable achievement card and link to personal records. Deletion recomputes earned statistics. Journey stamps are virtual.
+
+### Life verification
+
+Portable checks and existing suites remain in GitHub Actions. The new native model suite covers retained archive data, month boundaries, recovery streaks, challenge windows, adaptive goals, Plus expansion and expiry, route sorting and preference persistence. Physical-device acceptance is still required: photo selection/deletion, native share sheet, iPhone accessibility, MapKit and airplane mode, and real step/GPS acquisition. Production StoreKit/cloud configuration remains required for actual purchases and backup.
 
 ## Stride 2.3 — Adventures
 

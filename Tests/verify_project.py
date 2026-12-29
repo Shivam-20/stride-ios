@@ -24,7 +24,7 @@ assert sorted(refs) == source_files
 assert "IPHONEOS_DEPLOYMENT_TARGET = 17.0" in text
 assert "INFOPLIST_FILE = Stride/Info.plist" in text
 assert "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon" in text
-assert "MARKETING_VERSION = 2.3" in text
+assert text.count("MARKETING_VERSION = 2.4") == 6
 
 with (app / "Info.plist").open("rb") as f:
     info = plistlib.load(f)
@@ -147,5 +147,20 @@ assert "MapPolygon(coordinates: visit.cell.corners)" in adventure_view and "summ
 assert "Engagement.dailySteps(history.archive, todaySteps: motion.steps" in adventure_view
 assert "AdventuresView()" in today and "AdventuresView(initialSection:" in engagement and "AdventuresView(initialSection:" in settings
 assert all(f"case {x}" in adventure_view or f"case .{x}" in adventure_view for x in ("territory", "journeys", "world", "records"))
+# Phase 3: native Life screens, archive-derived state and protected photos.
+life_model=(app / "Models/LifeModels.swift").read_text()
+life_adapter=(app / "Models/LifeArchiveData.swift").read_text()
+life_store=(app / "Services/LifeStore.swift").read_text()
+life_view=(app / "Views/LifeView.swift").read_text()
+assert "LifeStore()" in app_source and ".environmentObject(life)" in app_source
+assert "LifeView()" in today and "LifeView()" in settings
+assert all(f"struct Life{name}View" in life_view for name in ("World", "Memories", "Coach", "Explore", "Passport"))
+assert "history.adventureData" in life_view and "LifeArchiveData.retained" in life_view
+assert "PhotosPicker" in life_view and "ImageRenderer" in life_view
+assert "life-v1.json" in life_store and "isExcludedFromBackup = true" in life_store
+assert "CGImageSourceCreateThumbnailAtIndex" in life_store and ".completeFileProtectionUntilFirstUserAuthentication" in life_store
+assert "LifeState" not in models and "life-v1.json" not in membership
+assert "distanceFromLastFix" in life_adapter and "suggestedRoutes" in life_adapter
+assert "recoveryDays" in life_model and "plusPlotCount" in adventure_model
 print(f"PASS: {len(source_files)} Swift files, {len(defs)} project objects, plist, privacy manifest, scheme, and icon.")
 print("NOTE: This is static validation, not compilation or an iPhone test.")

@@ -19,6 +19,7 @@ struct ExploreView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 15) {
                 SectionTitle(title: "Explore your world", subtitle: "Discover new areas on your recorded routes.")
+                NavigationLink { LifeView(initialSection: .explore) } label: { Label("Explore nearby", systemImage: "safari").font(.headline) }
                 NavigationLink { AdventuresView(initialSection: .territory) } label: {
                     HStack {
                         Label("Territory & Adventures", systemImage: "flag.fill").font(.headline)
@@ -102,6 +103,7 @@ struct ExploreView: View {
 
 @MainActor
 struct ChallengesView: View {
+    @EnvironmentObject private var life: LifeStore
     @EnvironmentObject private var history: WorkoutStore
     @EnvironmentObject private var motion: DailyMotionStore
     @EnvironmentObject private var membership: MembershipStore
@@ -114,7 +116,7 @@ struct ChallengesView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 15) {
-                let streak = Engagement.streaks(days, goal: goal)
+                let streak = Engagement.streaks(days, goal: goal, recoveryDays: life.state.recoveryDays)
                 let badges = Engagement.badges(workouts: history.workouts,
                     cells: history.exploration.count, longest: streak.longest,
                     maxSteps: days.values.max() ?? 0)

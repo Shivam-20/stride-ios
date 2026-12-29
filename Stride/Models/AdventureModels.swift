@@ -46,7 +46,7 @@ enum VirtualJourney: String, Codable, CaseIterable, Identifiable {
 }
 
 enum GardenDecoration: String, Codable, CaseIterable, Identifiable {
-    case oak, flowers, pond, bench
+    case oak, flowers, pond, bench, cottage, pine, bridge, fox, windmill, lantern
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -54,6 +54,12 @@ enum GardenDecoration: String, Codable, CaseIterable, Identifiable {
         case .flowers: return "Flower patch"
         case .pond: return "Pond"
         case .bench: return "Park bench"
+        case .cottage: return "Cottage"
+        case .pine: return "Pine grove"
+        case .bridge: return "Stone bridge"
+        case .fox: return "Fox companion"
+        case .windmill: return "Windmill"
+        case .lantern: return "Seasonal lantern"
         }
     }
     var cost: Int {
@@ -62,14 +68,27 @@ enum GardenDecoration: String, Codable, CaseIterable, Identifiable {
         case .flowers: return 15
         case .pond: return 40
         case .bench: return 25
+        case .cottage: return 120
+        case .pine: return 35
+        case .bridge: return 75
+        case .fox: return 120
+        case .windmill: return 180
+        case .lantern: return 30
         }
     }
+    var requiresPlus: Bool { self == .fox || self == .windmill }
     var symbol: String {
         switch self {
         case .oak: return "tree.fill"
         case .flowers: return "camera.macro"
         case .pond: return "water.waves"
         case .bench: return "chair.lounge.fill"
+        case .cottage: return "house.fill"
+        case .pine: return "tree.fill"
+        case .bridge: return "bridge"
+        case .fox: return "pawprint.fill"
+        case .windmill: return "windmill"
+        case .lantern: return "lantern.fill"
         }
     }
 }
@@ -83,21 +102,23 @@ struct JourneyWindow: Codable, Equatable {
 }
 
 enum AdventureError: LocalizedError {
-    case badState, clockChanged, tooManyWindows, insufficientLeaves, gardenFull, invalidPlot
+    case badState, clockChanged, tooManyWindows, insufficientLeaves, gardenFull, invalidPlot, plusRequired
     var errorDescription: String? {
         switch self {
         case .badState: return "Adventure preferences could not be opened. Existing data has not been changed."
         case .clockChanged: return "Your device clock is earlier than the last journey change. Check your date and time."
         case .tooManyWindows: return "Journey history limit reached."
         case .insufficientLeaves: return "You don’t have enough earned leaves yet."
-        case .gardenFull: return "All six spaces are filled. Remove a decoration to make room."
+        case .gardenFull: return "All available spaces are filled. Remove a decoration to make room."
         case .invalidPlot: return "This garden space is unavailable."
+        case .plusRequired: return "An active Stride Plus subscription is required for this decoration."
         }
     }
 }
 
 struct AdventureState: Codable {
     static let plotCount = 6
+    static let plusPlotCount = 12
     static let windowLimit = 4096
     var schemaVersion = 1
     private(set) var selected: VirtualJourney = .delhiAgra
@@ -112,7 +133,7 @@ struct AdventureState: Codable {
     var spentLeaves: Int { plots.compactMap { $0 }.reduce(0) { $0 + $1.cost } }
 
     func validate() throws {
-        guard schemaVersion == 1, plots.count == Self.plotCount, windows.count <= Self.windowLimit else { throw AdventureError.badState }
+        guard schemaVersion == 1, [Self.plotCount, Self.plusPlotCount].contains(plots.count), windows.count <= Self.windowLimit else { throw AdventureError.badState }
         for (i, window) in windows.enumerated() {
             guard window.startedAt.timeIntervalSinceReferenceDate.isFinite else { throw AdventureError.badState }
             if let end = window.endedAt {
@@ -153,10 +174,18 @@ struct AdventureState: Codable {
     func availableLeaves(earned: Int) -> Int { max(0, max(0, earned) - spentLeaves) }
     func unfundedLeaves(earned: Int) -> Int { max(0, spentLeaves - max(0, earned)) }
 
-    mutating func place(_ decoration: GardenDecoration, earned: Int) throws {
+    func canPlace(plus: Bool) -> Bool {
+        plots.prefix(plus ? Self.plusPlotCount : Self.plotCount).contains { $0 == nil } || (plus && plots.count < Self.plusPlotCount)
+    }
+
+    mutating func place(_ decoration: GardenDecoration, earned: Int, plus: Bool = false) throws {
         try validate()
-        guard let index = plots.firstIndex(where: { $0 == nil }) else { throw AdventureError.gardenFull }
+        guard !decoration.requiresPlus || plus else { throw AdventureError.plusRequired }
+        guard canPlace(plus: plus) else { throw AdventureError.gardenFull }
         guard availableLeaves(earned: earned) >= decoration.cost else { throw AdventureError.insufficientLeaves }
+        if plus && plots.count < Self.plusPlotCount { plots += Array(repeating: nil, count: Self.plusPlotCount - plots.count) }
+        let capacity = plus ? Self.plusPlotCount : Self.plotCount
+        guard let index = plots.indices.prefix(capacity).first(where: { plots[$0] == nil }) else { throw AdventureError.gardenFull }
         plots[index] = decoration
     }
 
