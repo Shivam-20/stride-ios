@@ -24,7 +24,7 @@ assert sorted(refs) == source_files
 assert "IPHONEOS_DEPLOYMENT_TARGET = 17.0" in text
 assert "INFOPLIST_FILE = Stride/Info.plist" in text
 assert "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon" in text
-assert "MARKETING_VERSION = 2.2" in text
+assert "MARKETING_VERSION = 2.3" in text
 
 with (app / "Info.plist").open("rb") as f:
     info = plistlib.load(f)
@@ -130,5 +130,21 @@ assert "byteLimit" in offline_model and "secureURL" in offline_model and "Stride
 assert all(x in widgets for x in (".accessoryCircular", ".accessoryRectangular", ".accessoryInline", ".privacySensitive()"))
 assert "OfflineAreaCanvas(package: selected.package, routes: tracker.segments)" in (app / "Views/TrackView.swift").read_text()
 assert "WelcomeExperience" in root_view and "selectedBadge" in engagement
+# Phase 2: local data entry points and persistence isolation.
+adventure_model=(app / "Models/AdventureModels.swift").read_text()
+adventure_store=(app / "Services/AdventureStore.swift").read_text()
+adventure_adapter=(app / "Models/AdventureArchiveData.swift").read_text()
+adventure_view=(app / "Views/AdventuresView.swift").read_text()
+app_source=(app / "StrideApp.swift").read_text()
+assert "AdventureStore()" in app_source and ".environmentObject(adventures)" in app_source
+assert "adventureData" in archive and "adventureCache = nil" in archive and "workoutsChanged: true" in archive
+assert "AdventureArchiveData.build" in archive and "Engagement.coverage(records)" in adventure_adapter
+assert "adventures-v1.json" in adventure_store and "isExcludedFromBackup = true" in adventure_store and ".atomic" in adventure_store
+assert "adventures-v1.json" not in membership and "AdventureState" not in models
+assert "eligibleActivities" in adventure_model and "JourneyWindow" in adventure_model and "availableLeaves" in adventure_model
+assert "MapPolygon(coordinates: visit.cell.corners)" in adventure_view and "summary.distinctCells" in adventure_view
+assert "Engagement.dailySteps(history.archive, todaySteps: motion.steps" in adventure_view
+assert "AdventuresView()" in today and "AdventuresView(initialSection:" in engagement and "AdventuresView(initialSection:" in settings
+assert all(f"case {x}" in adventure_view or f"case .{x}" in adventure_view for x in ("territory", "journeys", "world", "records"))
 print(f"PASS: {len(source_files)} Swift files, {len(defs)} project objects, plist, privacy manifest, scheme, and icon.")
 print("NOTE: This is static validation, not compilation or an iPhone test.")

@@ -1,6 +1,6 @@
 # Stride — iPhone step and route tracker
 
-Stride 2.2 is a native iPhone app written with SwiftUI, with an offline-first design and optional paid Stride Plus cloud synchronization. Minimum deployment target: iOS 17.0. The free mode needs no account, app-owned server, API key, or HealthKit entitlement.
+Stride 2.3 is a native iPhone app written with SwiftUI, with an offline-first design and optional paid Stride Plus cloud synchronization. Minimum deployment target: iOS 17.0. The free mode needs no account, app-owned server, API key, or HealthKit entitlement.
 
 ## Membership modes
 
@@ -17,6 +17,7 @@ Stride 2.2 is a native iPhone app written with SwiftUI, with an offline-first de
 | Widgets (Home and Lock Screen), Live Activities and paired Watch controller | Yes | Yes |
 | Personalization, foreground walk suggestions, Siri shortcuts | Yes | Yes |
 | Download/import licensed offline vector map packages | Yes | Yes |
+| Virtual territory, journeys, walking world, personal records | Yes | Yes |
 | Repeat-visit heatmaps, 30-day reports, supported on-device AI | No | Yes |
 | Invite-only group challenges and opt-in weekly totals | No | Yes |
 
@@ -36,6 +37,7 @@ See [CloudServer/README.md](CloudServer/README.md) for deployment, App Store con
 - **Settings:** daily step goal, kilometers/miles, optional daily local reminder at a chosen time, automatic pause preference, permission state, and privacy information.
 - **Recovery:** automatic local checkpoints let an interrupted walk reopen paused, without inventing movement after the last saved checkpoint.
 - System/light/dark/AMOLED appearance, configurable dashboard, replayable onboarding, animated achievement cards, personalized goal controls, optional foreground walk suggestions, Siri/App Shortcuts, Lock Screen widgets, and native app icon.
+- **Adventures:** claim virtual GPS cells, choose distance-based virtual journeys, earn fictional leaves to grow a personal garden, and review personal records. The feature is free and local-first.
 
 ## Install on your iPhone
 
@@ -143,6 +145,35 @@ python3 Tests/verify_project.py
 The project was created and structurally checked in a Linux environment. The iOS SDK and Xcode were not available, so Swift compilation, simulator launch, device testing, and code signing have not been performed. Xcode may expose issues requiring changes. This archive contains source code, not a signed IPA.
 
 GPS results are approximate and depend on the device, permissions, and reception. Background tracking is subject to iOS lifecycle and authorization rules. An unfinished walk can recover through its last successful checkpoint, but the most recent unsaved interval can be lost on abrupt termination, and recovery cannot track movement while the process was stopped. No HealthKit integration, standalone Apple Watch fitness recording, calorie estimates, guaranteed offline map-tile downloads, turn-by-turn navigation, or App Store submission is included. Cloud sync client/server code is included, but deployment, subscription purchase, real account sign-in and multi-device cloud tests have not been performed. Server archive tests and syntax checks passed; no dependency installation or real DB/Apple API integration test has been performed.
+
+## Stride 2.3 — Adventures
+
+Open **Stride Adventures** from Today, Explore, Challenges or Profile. The four approved adventure screens use real completed, retained activities and available daily step readings; no generated or demo activity appears in the native app.
+
+- **Territory:** virtual claims use the existing 0.002-degree GPS grid. Each eligible saved workout contributes distinct visited cells, not inferred lines between GPS fixes. Every 10 distinct cells unlocks the next level; the map shows up to 400 recent cells. Select a recent cell to see first visit and number of recorded activities. Toggle Apple Maps off to use the offline recent-unlock grid. Claims do not represent real ownership, walkable boundaries, or verified access, and no location is shared.
+- **Virtual journeys:** Delhi to Agra (200 km virtual target), Forest trail (30 km), and Coastal loop (80 km). These are challenge targets, not actual mapped distances or travel directions. Starting or switching opens a local journey window and pauses the previous one. Only unique completed workouts that start and finish within an active window contribute recorded GPS distance, including runs. A workout spanning a switch or pause earns no journey credit; journeys do not backfill pre-join workouts or carry excess distance into another journey. Four quarter milestones plus the start are shown.
+- **Meadow home:** earn 10 fictional leaves per cumulative kilometre of retained completed walking/running distance. Spend them on oak trees (20), flower patches (15), ponds (40) and benches (25) in six local garden spaces. Removing a decoration releases its cost; unspent balance never goes negative. Leaves have no purchase option, cash value or transfer mechanism. If a workout is deleted, earnings recalculate. Existing decorations remain, but any shortfall must be covered before additional purchases.
+- **Records:** lifetime retained recorded distance, activity count, longest walk/run, longest active time, highest known daily steps, best streak for your current goal, and most distinct cells in one activity. Missing readings stay missing. Daily totals continue to use the highest device-specific reading per civil day instead of summing overlaps. Goal changes and deleted history can change records.
+
+The activity adapter deduplicates workout IDs, respects tombstones and excludes invalid or future activity records. Adventure views cache the derived GPS summary until workouts change. Activities with different IDs are still distinct records; Stride does not infer that two overlapping workouts recorded on separate devices are the same workout. Journey windows and garden choices are saved atomically in protected, backup-excluded `adventures-v1.json`. Corrupt preference files are retained and changes disabled. These game preferences are never part of a cloud archive, including Plus; existing workout/step sync still follows the user's entitlement and separate consent. Restoring an activity with the same ID cannot inflate credit, but reinstalling without the local game preferences starts a new journey/world.
+
+### Phase 2 verification
+
+```bash
+python3 Tests/verify_project.py
+python3 -m unittest discover -s Tests -p 'test_*.py'
+(cd CloudServer && npm run check && npm test)
+# Swift compiler: Foundation-only progression rules
+swiftc Stride/Models/AdventureModels.swift Tests/AdventureChecks.swift -o /tmp/stride-adventure
+/tmp/stride-adventure
+# macOS with Core Location: real archive adapter
+swiftc Stride/Models/ActivityModels.swift Stride/Models/EngagementModels.swift Stride/Models/AdventureModels.swift Stride/Models/AdventureArchiveData.swift Tests/AdventureArchiveChecks.swift -o /tmp/stride-adventure-archive
+/tmp/stride-adventure-archive
+# macOS with Xcode and iOS/watchOS SDKs:
+xcodebuild -project Stride.xcodeproj -scheme Stride -configuration Debug -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+```
+
+Native acceptance: first launch shows zero unlocked areas/leaves and no fictitious records; save a real walk after starting a journey; pause/switch during a recording and verify no ambiguous credit; reopen the app; remove a garden decoration; delete a workout and verify records, claims and reward balance recalculate; restore an existing workout ID and verify no duplicate progression; confirm the recent-unlock grid works in airplane mode; test map selection, large text, Reduce Motion and VoiceOver. The new model checks are provided for Swift/macOS CI; a structural check or cloud/mapper unit test does not replace a native build or physical device test.
 
 ## Stride 2.2 experience release
 

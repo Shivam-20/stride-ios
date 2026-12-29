@@ -6,6 +6,7 @@ final class WorkoutStore: ObservableObject {
     @Published private(set) var archive = ActivityArchive()
     @Published private(set) var error: String?
     @Published private(set) var revision = 0
+    @Published private(set) var workoutRevision = 0
     private let fileName = "walks-v1.json"
     private var loadFailed = false
     private var deviceID: UUID {
@@ -28,6 +29,19 @@ final class WorkoutStore: ObservableObject {
             coverageIDs = ids
         }
         return coverageCache
+    }
+    private var adventureCache: AdventureArchiveData?
+    private var adventureCacheTime = Date.distantPast
+    private var adventureNextRefresh: Date?
+    var adventureData: AdventureArchiveData {
+        let now = Date()
+        if let cached = adventureCache, now >= adventureCacheTime,
+           adventureNextRefresh.map({ now < $0 }) ?? true { return cached }
+        let built = AdventureArchiveData.build(workouts: workouts, deleted: archive.deletedWorkoutIDs, now: now)
+        adventureCache = built
+        adventureCacheTime = now
+        adventureNextRefresh = workouts.lazy.map(\.endedAt).filter { $0.timeIntervalSinceReferenceDate.isFinite && $0 > now }.min()
+        return built
     }
     var canSync: Bool { !loadFailed }
 
@@ -64,10 +78,15 @@ final class WorkoutStore: ObservableObject {
     }
 
     @discardableResult
-    private func persist(_ value: ActivityArchive, change: Bool = true) -> Bool {
+    private func persist(_ value: ActivityArchive, change: Bool = true, workoutsChanged: Bool = false) -> Bool {
         guard !loadFailed else { return false }
         do {
             try JSONEncoder().encode(value).write(to: fileURL(), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            if workoutsChanged {
+                coverageIDs = nil
+                adventureCache = nil
+                workoutRevision += 1
+            }
             archive = value
             error = nil
             if change { revision += 1 }
@@ -83,7 +102,7 @@ final class WorkoutStore: ObservableObject {
         guard !archive.deletedWorkoutIDs.contains(workout.id) else { return false }
         var updated = archive
         updated.workouts = ([workout] + workouts.filter { $0.id != workout.id }).sorted { $0.startedAt > $1.startedAt }
-        return persist(updated)
+        return persist(updated, workoutsChanged: true)
     }
 
     func contains(_ id: UUID) -> Bool { workouts.contains { $0.id == id } }
@@ -92,7 +111,7 @@ final class WorkoutStore: ObservableObject {
         var updated = archive
         updated.workouts.removeAll { $0.id == workout.id }
         updated.deletedWorkoutIDs.insert(workout.id)
-        _ = persist(updated)
+        _ = persist(updated, workoutsChanged: true)
     }
 
     func retrySave() { _ = persist(archive, change: false) }
@@ -118,6 +137,6 @@ final class WorkoutStore: ObservableObject {
     /// Applying a cloud snapshot does not itself trigger another upload.
     @discardableResult
     func applyCloudArchive(_ remote: ActivityArchive) -> Bool {
-        persist(archive.merged(with: remote), change: false)
+        persist(archive.merged(with: remote), change: false, workoutsChanged: true)
     }
 }

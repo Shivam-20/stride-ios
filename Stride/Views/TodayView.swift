@@ -40,6 +40,18 @@ struct TodayView: View {
                         dashboardCard(metric)
                     }
                 }
+                NavigationLink { AdventuresView() } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "map.fill").font(.title2).foregroundStyle(Theme.mint)
+                            .frame(width: 45, height: 45).background(Theme.heroEnd, in: RoundedRectangle(cornerRadius: 13))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Stride Adventures").font(.headline).foregroundStyle(.white)
+                            Text("Explore, travel and grow your world").font(.caption).foregroundStyle(Theme.heroText)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.mint)
+                    }.padding(15).background(Theme.hero, in: RoundedRectangle(cornerRadius: 19))
+                }.buttonStyle(.plain)
                 NavigationLink { InsightsView(showPlans: showPlans) } label: {
                     Label("View activity insights", systemImage: "chart.bar.xaxis")
                         .font(.subheadline.weight(.semibold))
