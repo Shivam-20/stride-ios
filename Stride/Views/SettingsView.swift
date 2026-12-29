@@ -141,8 +141,16 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Activity tools") {
+                NavigationLink { HistoryView() } label: { Label("Activity history", systemImage: "clock.arrow.circlepath") }
+                NavigationLink { InsightsView(showPlans: showPlans) } label: { Label("Activity insights", systemImage: "chart.bar.xaxis") }
+                if membership.isSignedIn {
+                    NavigationLink { PrivateGroupsView() } label: { Label("Manage private groups", systemImage: "person.2") }
+                }
+                NavigationLink { CompanionSettingsView() } label: { Label("Widgets, Live Activities & Watch", systemImage: "applewatch") }
+            }
             Section("About") {
-                LabeledContent("Version", value: "2.0")
+                LabeledContent("Version", value: "2.1")
                 LabeledContent("Step source", value: "iPhone motion sensor")
                 LabeledContent("Route source", value: "iPhone GPS")
             }

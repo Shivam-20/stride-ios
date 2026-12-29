@@ -228,6 +228,9 @@ struct WorkoutDetailView: View {
                     .mapStyle(satellite ? .hybrid(elevation: .flat) : .standard(elevation: .flat))
                     .frame(height: 320)
                     .clipShape(RoundedRectangle(cornerRadius: 24))
+                    NavigationLink { RouteReplayView(workout: workout) } label: {
+                        Label("Replay route", systemImage: "play.circle.fill")
+                    }.buttonStyle(PrimaryButtonStyle())
                     Picker("Map style", selection: $satellite) {
                         Text("Map").tag(false)
                         Text("Satellite").tag(true)

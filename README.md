@@ -1,6 +1,6 @@
 # Stride — iPhone step and route tracker
 
-Stride 2.0 is a native iPhone app written with SwiftUI, with an offline-first design and optional paid Stride Plus cloud synchronization. Minimum deployment target: iOS 17.0. The free mode needs no account, app-owned server, API key, or HealthKit entitlement.
+Stride 2.1 is a native iPhone app written with SwiftUI, with an offline-first design and optional paid Stride Plus cloud synchronization. Minimum deployment target: iOS 17.0. The free mode needs no account, app-owned server, API key, or HealthKit entitlement.
 
 ## Membership modes
 
@@ -12,6 +12,11 @@ Stride 2.0 is a native iPhone app written with SwiftUI, with an offline-first de
 | Cloud sync and restore on a new iPhone | No | With active subscription and explicit consent |
 | Monthly / annual billing | Free | StoreKit localized prices |
 | Tracking without internet | Yes | Yes |
+| Explore Map, achievements, streaks and weekly missions | Yes | Yes |
+| Route replay and basic insights | Yes | Yes |
+| Widgets, Live Activities and paired Watch controller | Yes | Yes |
+| Repeat-visit heatmaps, 30-day reports, supported on-device AI | No | Yes |
+| Invite-only group challenges and opt-in weekly totals | No | Yes |
 
 GPS can record without network access, but Apple Maps imagery is not guaranteed to be available offline. Both modes write the same on-device archive first; sync is optional and never blocks a recording. The approved design uses forest green, lime, adaptive cards, a large step progress ring, route previews, and a plan screen. Prices from the concept are illustrative; actual subscription prices must be set in App Store Connect.
 
@@ -34,22 +39,22 @@ See [CloudServer/README.md](CloudServer/README.md) for deployment, App Store con
 
 1. On a Mac, install Xcode 15 or later. Use a recent Xcode version compatible with your iPhone's iOS version.
 2. Unzip this project and open `Stride.xcodeproj` in Xcode.
-3. Select the **Stride** app target → **Signing & Capabilities**.
-4. Select your Apple account's team. Automatic signing is enabled in the project, but no personal signing identity has been included.
-5. Change the placeholder bundle identifier `com.example.stride.walktracker` to a unique identifier, for example `com.yourname.stride`.
+3. Select the project and configure the **Stride**, **StrideWidgets**, and **StrideWatch** targets under **Signing & Capabilities**.
+4. Select your Apple Developer team for all targets. Automatic signing is enabled, but no personal signing identity is included. Install the iOS and watchOS SDKs in Xcode.
+5. In project Build Settings replace `STRIDE_BASE_BUNDLE_ID` and `STRIDE_APP_GROUP_ID` with your unique app bundle ID and registered App Group, e.g. `com.yourname.stride` and `group.com.yourname.stride`. The widget/watch identifiers derive from this base. Enable the same App Group in the app and widget provisioning profiles. These capabilities require suitable developer signing. App Groups are for local sharing, not iCloud.
 6. Connect your iPhone or use Xcode's wireless device connection. Trust the Mac and enable Developer Mode if iOS requests it.
 7. Select your iPhone as the run destination and press **Run** (⌘R).
 8. Open Today and tap **Enable step counting**, then grant Motion & Fitness access. Go to Track, tap **Start walk**, and allow location access. Accurate route recording works best with Precise Location enabled.
 9. Walk outdoors, then tap **Finish**. Your route should be saved in History.
 
-No HealthKit or Apple Watch support is configured in this version. The app reads iPhone Core Motion pedometer data.
+No HealthKit integration is included. The Apple Watch app is a paired remote control for iPhone recording; it does not independently collect Watch HealthKit or GPS workouts.
 
 For a simulator-only build check:
 
 ```bash
 cd Stride
 xcodebuild -project Stride.xcodeproj -scheme Stride \
-  -configuration Debug -sdk iphonesimulator \
+  -configuration Debug -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath ./DerivedData CODE_SIGNING_ALLOWED=NO build
 ```
 
@@ -135,7 +140,31 @@ python3 Tests/verify_project.py
 
 The project was created and structurally checked in a Linux environment. The iOS SDK and Xcode were not available, so Swift compilation, simulator launch, device testing, and code signing have not been performed. Xcode may expose issues requiring changes. This archive contains source code, not a signed IPA.
 
-GPS results are approximate and depend on the device, permissions, and reception. Background tracking is subject to iOS lifecycle and authorization rules. An unfinished walk can recover through its last successful checkpoint, but the most recent unsaved interval can be lost on abrupt termination, and recovery cannot track movement while the process was stopped. No HealthKit integration, Apple Watch import, calorie estimates, guaranteed offline map-tile downloads, turn-by-turn navigation, or App Store submission is included. Cloud sync client/server code is included, but deployment, subscription purchase, real account sign-in and multi-device cloud tests have not been performed. Server archive tests and syntax checks passed; no dependency installation or real DB/Apple API integration test has been performed.
+GPS results are approximate and depend on the device, permissions, and reception. Background tracking is subject to iOS lifecycle and authorization rules. An unfinished walk can recover through its last successful checkpoint, but the most recent unsaved interval can be lost on abrupt termination, and recovery cannot track movement while the process was stopped. No HealthKit integration, standalone Apple Watch fitness recording, calorie estimates, guaranteed offline map-tile downloads, turn-by-turn navigation, or App Store submission is included. Cloud sync client/server code is included, but deployment, subscription purchase, real account sign-in and multi-device cloud tests have not been performed. Server archive tests and syntax checks passed; no dependency installation or real DB/Apple API integration test has been performed.
+
+## Stride 2.1 engagement release
+
+- **Explore:** 0.002-degree GPS coverage cells from accepted recorded fixes. Repeated fixes in one activity count as one cell visit. New areas are derived from saved activity, so removing an activity may reduce coverage. Map shows the 400 most recent cells; overall counts include all. No real-world ownership, hidden navigation, or street-level claim. Plus heatmaps visualize visit counts.
+- **Challenges:** Local goal streaks, badges, and a weekly mission based on your selected goal. Goal changes recalculate existing streaks. Missing completed days break streaks; an incomplete current day does not. Multiple device readings are not added together. Weekly missions/group scores use Monday UTC and local civil date labels.
+- **Route replay:** Play/pause or scrub the recorded GPS fixes; preserve pause gaps. Replay progresses by point count, not the original video/clock timing.
+- **Insights:** Free weekly statistics, Plus monthly statistics, explicit shareable aggregate text report and optional on-device AI summaries using Apple's Foundation Models framework when compiled with a compatible SDK on iOS 26+ with Apple Intelligence available. No external AI data transfer. If the model is unavailable there is no simulated AI result; measured report remains available.
+- **Widgets:** Steps, streak and exploration widgets, opt-in from Profile → Devices & widgets. App and widget share only a small local aggregate file in the provisioned App Group, excluded from backup. No GPS, account token or purchase receipt in that file. WidgetKit refresh scheduling is controlled by iOS, and cached presentations may remain briefly after opt-out. If the last snapshot is from a previous day, the widget asks to refresh.
+- **Live Activities:** Opt-in display of elapsed time, distance, available steps and recording state in the Lock Screen and Dynamic Island on supported devices. Starts while the app is foregrounded, refreshes while iOS allows, and ends on finish/discard or disabling the setting. System restrictions apply; stale content is marked, and the app does not use push updates.
+- **Apple Watch (watchOS 10+):** Optional paired-device controller through WatchConnectivity. Displays iPhone workout state and supports start/pause/resume/finish. Starting or resuming requires the iPhone app open with Location already granted. No queued recording commands, no standalone Watch sensor recording or HealthKit. Grant signing and install the Watch app on a paired device.
+- **Private groups (Plus):** Named invite-only groups with chosen nicknames, current-week step totals explicitly published by the user, and a private leaderboard. No automatic score sharing, raw routes or live location. The owner can rotate an invitation or delete the group; members can withdraw totals and leave even after expiration, provided they can sign in. Totals are self-reported, not contest-grade. The separate cloud service and real subscription configuration are prerequisites.
+
+### Before production use
+
+The new branch includes native widget and Watch targets and their configuration templates. No Xcode or watchOS/iOS SDK is available in the authoring environment; native compilation, simulator appearance/screen sizes, signing, physical device pairing, Live Activity behavior and real StoreKit/AI availability remain untested. The group server also requires a deployed HTTPS service and a schema migration (re-run `CloudServer/schema.sql` on the intended database), then actual MySQL/Apple integration tests. Do not enable paid sales before verifying these.
+
+To run the engagement model tests on a Mac with command line tools:
+
+```sh
+swiftc Stride/Models/ActivityModels.swift Stride/Models/EngagementModels.swift Tests/EngagementChecks.swift -o /tmp/stride-engagement
+/tmp/stride-engagement
+```
+
+Run `python3 Tests/verify_project.py` for portable source/project checks and `cd CloudServer && npm run check && npm test` for server syntax and unit tests. The model test source is included, but was not executed in the Linux environment.
 
 ## Plus verification checklist (after configuring staging)
 

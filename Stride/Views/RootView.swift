@@ -2,32 +2,39 @@ import SwiftUI
 
 @MainActor
 struct RootView: View {
-    enum Tab: Hashable { case today, track, history, settings }
+    enum Tab: Hashable { case today, track, explore, challenges, settings }
     @EnvironmentObject private var membership: MembershipStore
     @State private var selection: Tab = .today
     @State private var showPlans = false
+    @State private var showHistory = false
 
     var body: some View {
         TabView(selection: $selection) {
             NavigationStack {
-                TodayView(startTracking: { selection = .track }, showHistory: { selection = .history }, showPlans: { showPlans = true })
+                TodayView(showExplore: { selection = .explore }, showChallenges: { selection = .challenges }, startTracking: { selection = .track }, showHistory: { showHistory = true }, showPlans: { showPlans = true })
                     .toolbar { brandToolbar }
             }
             .tabItem { Label("Today", systemImage: "square.grid.2x2") }
             .tag(Tab.today)
 
             NavigationStack {
-                TrackView(showHistory: { selection = .history })
+                TrackView(showHistory: { showHistory = true })
                     .toolbar { brandToolbar }
             }
             .tabItem { Label("Track", systemImage: "map") }
             .tag(Tab.track)
 
             NavigationStack {
-                HistoryView().toolbar { brandToolbar }
+                ExploreView(showPlans: { showPlans = true }).toolbar { brandToolbar }
             }
-            .tabItem { Label("History", systemImage: "chart.bar.xaxis") }
-            .tag(Tab.history)
+            .tabItem { Label("Explore", systemImage: "map") }
+            .tag(Tab.explore)
+
+            NavigationStack {
+                ChallengesView(showPlans: { showPlans = true }).toolbar { brandToolbar }
+            }
+            .tabItem { Label("Challenges", systemImage: "trophy") }
+            .tag(Tab.challenges)
 
             NavigationStack {
                 SettingsView(showPlans: { showPlans = true }).toolbar { brandToolbar }
@@ -37,6 +44,9 @@ struct RootView: View {
         }
         .toolbarBackground(Theme.card, for: .tabBar)
         .toolbarBackground(.visible, for: .tabBar)
+        .sheet(isPresented: $showHistory) {
+            NavigationStack { HistoryView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { showHistory = false } } } }
+        }
         .sheet(isPresented: $showPlans) {
             NavigationStack { PlansView() }
                 .tint(Theme.accent)

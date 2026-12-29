@@ -57,5 +57,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>StrideAppGroupIdentifier</key>
+	<string>$(STRIDE_APP_GROUP_ID)</string>
 </dict>
 </plist>

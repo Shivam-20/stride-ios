@@ -15,7 +15,7 @@ ids = re.findall(r"\b[A-F][A-F0-9]{23}\b", text)
 defs = re.findall(r"(?m)^\s*([A-F][A-F0-9]{23})\s*=\s*\{", text)
 assert len(defs) == len(set(defs)), "Duplicate project object IDs"
 assert set(ids) <= set(defs), "Dangling PBX references"
-source_files = sorted(p.name for p in app.rglob("*.swift"))
+source_files = sorted(p.name for folder in (app, root / "StrideWidgets", root / "StrideWatch") for p in folder.rglob("*.swift"))
 assert len(source_files) == len(set(source_files))
 for name in source_files:
     assert re.search(r"\bpath\s*=\s*" + re.escape(name) + r";", text), f"Missing source: {name}"
@@ -24,7 +24,7 @@ assert sorted(refs) == source_files
 assert "IPHONEOS_DEPLOYMENT_TARGET = 17.0" in text
 assert "INFOPLIST_FILE = Stride/Info.plist" in text
 assert "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon" in text
-assert "MARKETING_VERSION = 2.0" in text
+assert "MARKETING_VERSION = 2.1" in text
 
 with (app / "Info.plist").open("rb") as f:
     info = plistlib.load(f)
@@ -79,5 +79,36 @@ assert "verifyAndDecodeTransaction" in backend and "getAllSubscriptionStatuses" 
 for key in ("StrideCloudAPIURL", "StrideMonthlyProductID", "StrideAnnualProductID", "StridePrivacyPolicyURL", "StrideTermsURL"):
     assert key in info and info[key] == "", f"Unexpected deployment setting: {key}"
 assert not any("import CloudKit" in p.read_text() for p in app.rglob("*.swift"))
+# New engagement and companion targets are embedded and share the same group ID.
+assert info["NSSupportsLiveActivities"] is True
+assert info["StrideAppGroupIdentifier"] == "$(STRIDE_APP_GROUP_ID)"
+widget_info = plistlib.loads((root / "StrideWidgets/Info.plist").read_bytes())
+watch_info = plistlib.loads((root / "StrideWatch/Info.plist").read_bytes())
+assert widget_info["NSExtension"]["NSExtensionPointIdentifier"] == "com.apple.widgetkit-extension"
+assert widget_info["StrideAppGroupIdentifier"] == info["StrideAppGroupIdentifier"]
+assert watch_info["WKCompanionAppBundleIdentifier"] == "$(STRIDE_BASE_BUNDLE_ID)"
+assert watch_info["WKApplication"] is True
+for name in ("Stride/Stride.entitlements", "StrideWidgets/StrideWidgets.entitlements"):
+    entitlements=plistlib.loads((root / name).read_bytes())
+    assert entitlements["com.apple.security.application-groups"] == ["$(STRIDE_APP_GROUP_ID)"]
+assert "Embed App Extensions" in text and "Embed Watch Content" in text
+assert "WATCHOS_DEPLOYMENT_TARGET = 10.0" in text
+assert "StrideWidgets/Info.plist" in text and "StrideWatch/Info.plist" in text
+assert "A10000000000000000000013," in text and "A10000000000000000000019," in text
+for folder in ("StrideWatch", "StrideWidgets"):
+    assert plistlib.loads((root / folder / "PrivacyInfo.xcprivacy").read_bytes())["NSPrivacyTracking"] is False
+assert (root / "StrideWatch/Assets.xcassets/AppIcon.appiconset/AppIcon.png").read_bytes() == icon_path.read_bytes()
+for asset in (root / "StrideWatch/Assets.xcassets").rglob("Contents.json"):
+    json.loads(asset.read_text())
+engagement=(app / "Views/EngagementViews.swift").read_text()
+companion=(app / "Services/DeviceCompanionStore.swift").read_text()
+groups=(root / "CloudServer/src/groups.mjs").read_text()
+assert all(f"struct {name}" in engagement for name in ("ExploreView", "ChallengesView", "InsightsView", "RouteReplayView"))
+assert "SystemLanguageModel.default.availability" in engagement
+assert "func groupCommand" in membership and "requiresPremium(command.action)" in backend
+assert "confirmShare!==true" in groups and "invite_hash" in groups
+assert "Activity<StrideLiveAttributes>.request" in companion and "WidgetSnapshotFile.save" in companion
+assert "WCSessionDelegate" in companion and "WCSessionDelegate" in (root / "StrideWatch/StrideWatchApp.swift").read_text()
+assert "isExcludedFromBackup = true" in (app / "Models/CompanionModels.swift").read_text()
 print(f"PASS: {len(source_files)} Swift files, {len(defs)} project objects, plist, privacy manifest, scheme, and icon.")
 print("NOTE: This is static validation, not compilation or an iPhone test.")

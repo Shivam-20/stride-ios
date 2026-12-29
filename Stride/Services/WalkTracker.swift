@@ -45,6 +45,7 @@ final class WalkTracker: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     private var workoutID: UUID?
+    var activeWorkoutID: UUID? { workoutID }
     private var lastCheckpoint = Date.distantPast
     private var draftWriteBlocked = false
     private let manager = CLLocationManager()
