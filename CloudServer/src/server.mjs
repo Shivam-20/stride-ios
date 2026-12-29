@@ -7,6 +7,7 @@ import {AppStoreServerAPIClient,Environment,SignedDataVerifier,Status} from '@ap
 import {randomBytes,createHash,createHmac,createCipheriv,createDecipheriv} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {emptyArchive,mergeArchives,validateArchive} from './archive.mjs';
+import {validateGroupCommand,requiresPremium,executeGroupCommand} from './groups.mjs';
 
 const required = name => {const value=process.env[name];if(!value)throw new Error('Missing '+name);return value};
 const secret = name => {const b=Buffer.from(required(name),'base64');if(b.length!==32)throw new Error(name+' must decode to 32 bytes');return b};
@@ -139,6 +140,12 @@ app.post('/v1/cloud/sync',syncLimit,authenticate,async(req,res)=>{
     await conn.commit();
     res.json({archive:merged});
   }catch(e){await conn.rollback();throw e}finally{conn.release()}
+});
+const groupLimit=rateLimit({windowMs:60_000,limit:20,standardHeaders:'draft-8',legacyHeaders:false});
+app.post('/v1/groups/action',groupLimit,authenticate,async(req,res)=>{
+  const command=validateGroupCommand(req.body);
+  if(requiresPremium(command.action))await assertPremium(req.body.transactionJWS,req.accountId);
+  res.json(await executeGroupCommand(pool,req.accountId,command));
 });
 app.delete('/v1/cloud/account',authenticate,async(req,res)=>{
   const id=req.accountId;

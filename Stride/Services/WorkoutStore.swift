@@ -19,6 +19,16 @@ final class WorkoutStore: ObservableObject {
     init() { load() }
 
     var workouts: [Workout] { archive.workouts }
+    private var coverageIDs: [UUID]?
+    private var coverageCache: [ExploreVisit] = []
+    var exploration: [ExploreVisit] {
+        let ids = workouts.map(\.id)
+        if coverageIDs != ids {
+            coverageCache = Engagement.coverage(workouts)
+            coverageIDs = ids
+        }
+        return coverageCache
+    }
     var canSync: Bool { !loadFailed }
 
     private func fileURL() throws -> URL {

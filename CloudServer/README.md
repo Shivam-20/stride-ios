@@ -1,6 +1,6 @@
 # Stride Plus cloud service (deployment scaffold)
 
-This is the optional backend for Stride 2.0, using Node.js 22+, Express, MySQL 8, Sign in with Apple, and Apple's App Store Server Library. It is not a hosted service. Five standalone archive unit tests pass; live authentication, StoreKit, database, and network integration tests still need to be run in staging. No credentials or configured cloud storage ship with this project.
+This is the optional backend for Stride 2.1, using Node.js 22+, Express, MySQL 8, Sign in with Apple, and Apple's App Store Server Library. It is not a hosted service. Eleven archive, group validation and mocked group-access unit tests pass; live authentication, StoreKit, database, and network integration tests still need to be run in staging. No credentials or configured cloud storage ship with this project.
 
 ## Setup
 
@@ -30,11 +30,20 @@ This is the optional backend for Stride 2.0, using Node.js 22+, Express, MySQL 8
 | POST | /v1/auth/apple | Verify Apple ID token and authorization code; create session |
 | POST | /v1/auth/logout | Revoke current session |
 | POST | /v1/cloud/sync | Verify active subscription and account; merge archive |
+| POST | /v1/groups/action | Invite-only groups; create, join, list, board, publish/withdraw weekly total, leave/delete group, rotate invite |
 | DELETE | /v1/cloud/account | Revoke Apple login and delete cloud account/archive |
 
 Authentication uses hashed opaque session tokens (30 days). Apple ID identity tokens use Apple JWKS, nonce and audience validation. The server exchanges the single-use authorization code and stores an AES-GCM-encrypted refresh token to support account revocation. Subscription verification uses the official Apple library and a current subscription status lookup, with signed proof bound to the account UUID. No client-claimed Premium flag is accepted.
 
 Each sync exchanges the full local archive. MySQL row locking serializes concurrent merges; immutable workouts use UUIDs, deletions win through tombstones, and daily readings use date/device IDs and latest observations. Daily totals from different phones are not summed, to avoid double counting overlapping step observations. The service limits archives to 10 MiB, request bodies to 12 MiB, and validates fitness data before saving. Large-history incremental sync is a future improvement. A failed sync never deletes local data, and users can stop future uploads independently of retaining/deleting already-saved cloud data.
+
+## Private groups migration and privacy
+
+Re-run `schema.sql` (against the intended Stride database, after reviewing and backing up your deployment). It adds `stride_groups` and `stride_group_members` with account/group foreign keys and cascades. No destructive ALTER is required by this release. Current schema defaults to the database name `stride`; change explicitly for another deployment.
+
+The group endpoint accepts an authenticated command with `action`. Create/join/board/publish/invite additionally require a StoreKit transaction JWS linked to the account and a current Plus entitlement. List/clear/leave deliberately remain available to authenticated users after subscription expiration. All writes use SQL parameters and transactions; invite codes are cryptographically random, only hashed in MySQL, and can be rotated by the owner. Only members can access the group, and the owner can delete it. Groups are limited to 20 members and an account may join at most 10 groups.
+
+Publishing requires explicit `confirmShare: true`, an exact current Monday UTC week label, and a bounded integer weekly total. The endpoint persists only nickname and current weekly step total, not a route, daily archive or personal Apple account ID in the response. Group names and nicknames are user-entered content. Totals are self-reported (not suitable for prizes or verification). Withdrawal clears the total; leaving and account deletion cascade memberships. Owners' account deletion also deletes their groups. Prior week totals are not returned; schedule a retention job to clear old scores and delete old backups per policy. Build abuse handling, member removal/transfer and integration testing before broader social rollout.
 
 ## Production requirements
 

@@ -12,6 +12,8 @@ struct TodayView: View {
     @AppStorage("stepGoal") private var goal = 8000
     @AppStorage("distanceUnit") private var unit: DistanceUnit = .kilometers
     @Environment(\.openURL) private var openURL
+    let showExplore: () -> Void
+    let showChallenges: () -> Void
     let startTracking: () -> Void
     let showHistory: () -> Void
     let showPlans: () -> Void
@@ -28,6 +30,18 @@ struct TodayView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
 
+                HStack(spacing: 10) {
+                    Button(action: showExplore) {
+                        MetricCard(title: "Areas explored", value: history.exploration.count.formatted(), unit: "GPS cells", icon: "map.fill")
+                    }.buttonStyle(.plain)
+                    Button(action: showChallenges) {
+                        MetricCard(title: "Goal streak", value: Engagement.streaks(Engagement.dailySteps(history.archive, todaySteps: motion.steps), goal: goal).current.formatted(), unit: "days", icon: "flame.fill")
+                    }.buttonStyle(.plain)
+                }
+                NavigationLink { InsightsView(showPlans: showPlans) } label: {
+                    Label("View activity insights", systemImage: "chart.bar.xaxis")
+                        .font(.subheadline.weight(.semibold))
+                }
                 VStack(alignment: .leading, spacing: 13) {
                     HStack {
                         Text("This week").font(.headline)

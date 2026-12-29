@@ -7,6 +7,11 @@ struct StrideApp: App {
     @StateObject private var tracker = WalkTracker()
     @StateObject private var history = WorkoutStore()
     @StateObject private var membership = MembershipStore()
+    @StateObject private var companion = DeviceCompanionStore()
+    @AppStorage("stride.widgetSharing") private var widgetSharing = false
+    @AppStorage("stride.liveActivities") private var liveActivities = false
+    @AppStorage("stride.watchCompanion") private var watchCompanion = false
+    @AppStorage("stepGoal") private var goal = 8000
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -16,17 +21,29 @@ struct StrideApp: App {
                 .environmentObject(tracker)
                 .environmentObject(history)
                 .environmentObject(membership)
+                .environmentObject(companion)
                 .tint(Theme.accent)
                 .onAppear {
                     motion.archiveReading = { [weak history = history] date, steps, distance, floors in
                         history?.recordDaily(date: date, steps: steps, distanceMeters: distance, floors: floors)
                     }
+                    companion.attach(tracker: tracker, history: history, motion: motion)
+                    companion.setForeground(scenePhase == .active)
                     membership.start(store: history)
                     motion.refreshIfAllowed()
                     tracker.reconcile(with: history)
                 }
-                .onChange(of: history.revision) { _, _ in membership.scheduleSync() }
+                .onChange(of: history.revision) { _, _ in membership.scheduleSync(); companion.refresh() }
+                .onChange(of: history.workouts.map(\.id)) { _, _ in companion.refresh(force: true) }
+                .onChange(of: tracker.mode) { _, _ in companion.refresh(force: true) }
+                .onChange(of: tracker.elapsed) { _, _ in companion.refresh() }
+                .onChange(of: motion.steps) { _, _ in companion.refresh() }
+                .onChange(of: goal) { _, _ in companion.refresh(force: true) }
+                .onChange(of: widgetSharing) { _, _ in companion.refresh(force: true) }
+                .onChange(of: liveActivities) { _, _ in companion.refresh(force: true) }
+                .onChange(of: watchCompanion) { _, _ in companion.refresh(force: true) }
                 .onChange(of: scenePhase) { _, phase in
+                    companion.setForeground(phase == .active)
                     if phase == .active {
                         motion.refreshIfAllowed()
                         tracker.reconcile(with: history)

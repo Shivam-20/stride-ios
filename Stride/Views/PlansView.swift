@@ -140,6 +140,8 @@ struct PlansView: View {
             feature("Everything in Offline")
             feature("Opt-in cloud backup and synchronization")
             feature("Restore your recorded history on a new device")
+            feature("Advanced exploration, monthly reports and on-device AI")
+            feature("Optional private group challenges")
             if !membership.products.isEmpty {
                 ForEach(membership.products.sorted { $0.id == membership.monthlyID && $1.id != membership.monthlyID }) { product in
                     Button {

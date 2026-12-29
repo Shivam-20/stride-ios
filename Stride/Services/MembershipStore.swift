@@ -364,6 +364,21 @@ final class MembershipStore: ObservableObject {
         } catch { syncMessage = "Cloud account deletion failed. Please retry or contact support." }
     }
 
+    /// Group sharing is separate from archive backup; only the explicit command
+    /// (nickname, invite code, or a weekly total) is transmitted.
+    func groupCommand(_ command: GroupCommand) async throws -> GroupResponse {
+        guard let session, configured else { throw URLError(.userAuthenticationRequired) }
+        var outgoing = command
+        if ["create", "join", "board", "publish", "invite"].contains(command.action) {
+            await refreshEntitlements()
+            guard cloudReady, let jws = verifiedJWS else { throw URLError(.userAuthenticationRequired) }
+            outgoing.transactionJWS = jws
+        }
+        let result: GroupResponse = try await CloudAPI.send("v1/groups/action", body: outgoing, token: session.token)
+        guard self.session?.accountToken == session.accountToken else { throw URLError(.userAuthenticationRequired) }
+        return result
+    }
+
     func billingPeriod(_ product: Product) -> String {
         guard let period = product.subscription?.subscriptionPeriod else { return "subscription" }
         let name: String
