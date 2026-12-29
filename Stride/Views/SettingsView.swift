@@ -15,6 +15,10 @@ struct SettingsView: View {
     @State private var confirmSignOut = false
     @Environment(\.openURL) private var openURL
     @AppStorage("stepGoal") private var goal = 8000
+    @AppStorage("stride.walkSuggestions") private var walkSuggestions = false
+    @AppStorage(StrideAppearance.key) private var appearance: StrideAppearance = .system
+    @EnvironmentObject private var suggestions: WalkSuggestionStore
+    @State private var replayWelcome = false
     @AppStorage("distanceUnit") private var unit: DistanceUnit = .kilometers
     @AppStorage("automaticPause") private var autoPause = false
     @AppStorage("reminderHour") private var reminderHour = 18
@@ -82,13 +86,15 @@ struct SettingsView: View {
                     }
                     Spacer()
                 }
-                Stepper("Adjust goal", value: $goal, in: 500...40000, step: 500)
+                NavigationLink("Personalize step goal") { GoalSettingsView() }
                 Picker("Distance unit", selection: $unit) {
                     ForEach(DistanceUnit.allCases) { unit in
                         Text(unit.name).tag(unit)
                     }
                 }
                 Toggle("Automatic pause for new activities", isOn: $autoPause)
+                Toggle("Suggest walks automatically", isOn: $walkSuggestions)
+                Text(suggestions.status).font(.caption).foregroundStyle(.secondary)
             } header: {
                 Text("Activity preferences")
             } footer: {
@@ -141,7 +147,14 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section("Personalization") {
+                NavigationLink { AppearanceSettingsView() } label: { LabeledContent("Appearance", value: appearance.title) }
+                NavigationLink { DashboardSettingsView() } label: { Label("Customize dashboard", systemImage: "slider.horizontal.3") }
+                Button { replayWelcome = true } label: { Label("Replay welcome experience", systemImage: "sparkles") }
+            }
             Section("Activity tools") {
+                NavigationLink { OfflineMapsView() } label: { Label("Offline map areas", systemImage: "arrow.down.circle") }
+                NavigationLink { ShortcutSettingsView() } label: { Label("Siri & Shortcuts", systemImage: "bolt.fill") }
                 NavigationLink { HistoryView() } label: { Label("Activity history", systemImage: "clock.arrow.circlepath") }
                 NavigationLink { InsightsView(showPlans: showPlans) } label: { Label("Activity insights", systemImage: "chart.bar.xaxis") }
                 if membership.isSignedIn {
@@ -150,7 +163,7 @@ struct SettingsView: View {
                 NavigationLink { CompanionSettingsView() } label: { Label("Widgets, Live Activities & Watch", systemImage: "applewatch") }
             }
             Section("About") {
-                LabeledContent("Version", value: "2.1")
+                LabeledContent("Version", value: "2.2")
                 LabeledContent("Step source", value: "iPhone motion sensor")
                 LabeledContent("Route source", value: "iPhone GPS")
             }
@@ -177,6 +190,7 @@ struct SettingsView: View {
         } message: {
             Text("Cloud history and your account will be deleted. Local activity stays on this iPhone. Cancel the Apple subscription separately in Apple Account settings.")
         }
+        .fullScreenCover(isPresented: $replayWelcome) { WelcomeExperience { replayWelcome = false } }
         .task { await refreshReminder() }
     }
 

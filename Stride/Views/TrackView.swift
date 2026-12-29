@@ -7,6 +7,10 @@ import CoreLocation
 struct TrackView: View {
     @EnvironmentObject private var tracker: WalkTracker
     @EnvironmentObject private var history: WorkoutStore
+    @EnvironmentObject private var suggestions: WalkSuggestionStore
+    @EnvironmentObject private var offlineMaps: OfflineMapStore
+    @AppStorage("stride.walkSuggestions") private var walkSuggestions = false
+    @State private var selectedOfflineID: UUID?
     @Environment(\.openURL) private var openURL
     @AppStorage("distanceUnit") private var unit: DistanceUnit = .kilometers
     @AppStorage("satelliteMap") private var satellite = false
@@ -45,22 +49,42 @@ struct TrackView: View {
                         .foregroundStyle(Theme.accent)
                 }
 
-                mapPanel
-                HStack {
-                    Picker("Map style", selection: $satellite) {
-                        Text("Map").tag(false)
-                        Text("Satellite").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    if tracker.segments.contains(where: { !$0.points.isEmpty }) {
-                        Button { position = .automatic } label: {
-                            Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                .padding(8)
+                if let selected = offlineMaps.areas.first(where: { $0.id == selectedOfflineID }) {
+                    OfflineAreaCanvas(package: selected.package, routes: tracker.segments).id(selected.id)
+                } else { mapPanel }
+                if !offlineMaps.areas.isEmpty {
+                    Picker("Map source", selection: $selectedOfflineID) {
+                        Text("Apple Maps").tag(Optional<UUID>.none)
+                        ForEach(offlineMaps.areas) { area in Text(area.package.name).tag(Optional(area.id)) }
+                    }.pickerStyle(.menu)
+                }
+                if selectedOfflineID == nil {
+                    HStack {
+                        Picker("Map style", selection: $satellite) {
+                            Text("Map").tag(false)
+                            Text("Satellite").tag(true)
                         }
-                        .accessibilityLabel("Fit recorded route")
+                        .pickerStyle(.segmented)
+                        if tracker.segments.contains(where: { !$0.points.isEmpty }) {
+                            Button { position = .automatic } label: {
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .padding(8)
+                            }
+                            .accessibilityLabel("Fit recorded route")
+                        }
                     }
                 }
-
+                if !active {
+                    Toggle("Suggest walks automatically", isOn: $walkSuggestions).font(.subheadline)
+                    if suggestions.suggested {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Walking detected. Start recording if you'd like to save the route.").font(.subheadline)
+                            Button("Start walk") { suggestions.dismissSuggestion(); tracker.start(kind: .walk, autoPause: autoPause) }.buttonStyle(PrimaryButtonStyle())
+                            Button("Not now") { suggestions.dismissSuggestion() }.font(.caption)
+                        }.padding(12).background(Theme.card, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    Text(suggestions.status).font(.caption).foregroundStyle(.secondary)
+                }
                 StorageStatus()
                 HStack(spacing: 8) {
                     Circle()
@@ -103,6 +127,9 @@ struct TrackView: View {
             if (tracker.mode == .paused || tracker.mode == .autoPaused), !tracker.segments.isEmpty { position = .automatic } else { recenter() }
         }
         .onChange(of: tracker.authorization) { _, _ in recenter() }
+        .onChange(of: offlineMaps.areas.map(\.id)) { _, ids in
+            if let selectedOfflineID, !ids.contains(selectedOfflineID) { self.selectedOfflineID = nil }
+        }
         .onChange(of: tracker.mode) { _, mode in
             if mode == .recording { recenter() }
         }

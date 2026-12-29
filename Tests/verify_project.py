@@ -24,7 +24,7 @@ assert sorted(refs) == source_files
 assert "IPHONEOS_DEPLOYMENT_TARGET = 17.0" in text
 assert "INFOPLIST_FILE = Stride/Info.plist" in text
 assert "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon" in text
-assert "MARKETING_VERSION = 2.1" in text
+assert "MARKETING_VERSION = 2.2" in text
 
 with (app / "Info.plist").open("rb") as f:
     info = plistlib.load(f)
@@ -110,5 +110,25 @@ assert "confirmShare!==true" in groups and "invite_hash" in groups
 assert "Activity<StrideLiveAttributes>.request" in companion and "WidgetSnapshotFile.save" in companion
 assert "WCSessionDelegate" in companion and "WCSessionDelegate" in (root / "StrideWatch/StrideWatchApp.swift").read_text()
 assert "isExcludedFromBackup = true" in (app / "Models/CompanionModels.swift").read_text()
+# Phase 1 feature entry points and target wiring (not native compilation).
+prefs=(app / "Models/ExperiencePreferences.swift").read_text()
+experience=(app / "Views/ExperienceViews.swift").read_text()
+smart=(app / "Services/SmartActions.swift").read_text()
+offline=(app / "Views/OfflineMapsView.swift").read_text()
+offline_model=(app / "Models/OfflineMapModels.swift").read_text()
+today=(app / "Views/TodayView.swift").read_text()
+widgets=(root / "StrideWidgets/StrideWidgets.swift").read_text()
+root_view=(app / "Views/RootView.swift").read_text()
+assert all(n in experience for n in ("AppearanceSettingsView", "DashboardSettingsView", "GoalSettingsView", "WelcomeExperience", "AchievementCelebration"))
+assert "DashboardLayout(dashboard).visible" in today and "stepGoal" in experience
+assert ".preferredColorScheme(appearance.scheme)" in (app / "StrideApp.swift").read_text()
+assert "CMMotionActivityManager" in smart and "WalkSuggestionRule.shouldSuggest" in smart
+assert "startActivityUpdates" in smart and "stopActivityUpdates" in smart
+assert "AppShortcutsProvider" in smart and "ShortcutRouter.shared" in root_view
+assert "session.bytes(from: url)" in offline and "package.paths" in offline and "isExcludedFromBackup = true" in offline
+assert "byteLimit" in offline_model and "secureURL" in offline_model and "StrideOfflineMapURL" in info
+assert all(x in widgets for x in (".accessoryCircular", ".accessoryRectangular", ".accessoryInline", ".privacySensitive()"))
+assert "OfflineAreaCanvas(package: selected.package, routes: tracker.segments)" in (app / "Views/TrackView.swift").read_text()
+assert "WelcomeExperience" in root_view and "selectedBadge" in engagement
 print(f"PASS: {len(source_files)} Swift files, {len(defs)} project objects, plist, privacy manifest, scheme, and icon.")
 print("NOTE: This is static validation, not compilation or an iPhone test.")

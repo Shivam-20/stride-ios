@@ -10,6 +10,10 @@ struct TodayView: View {
     @EnvironmentObject private var history: WorkoutStore
     @EnvironmentObject private var membership: MembershipStore
     @AppStorage("stepGoal") private var goal = 8000
+    @AppStorage(DashboardLayout.key) private var dashboard = DashboardLayout.defaultValue
+    @EnvironmentObject private var suggestions: WalkSuggestionStore
+    @AppStorage("automaticPause") private var autoPause = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("distanceUnit") private var unit: DistanceUnit = .kilometers
     @Environment(\.openURL) private var openURL
     let showExplore: () -> Void
@@ -25,18 +29,16 @@ struct TodayView: View {
                 header
                 stepHero
                 if motion.authorization != .authorized || motion.message != nil { accessCard }
+                if suggestions.suggested && tracker.mode == .idle { suggestionCard }
                 Button(action: startTracking) {
                     Label(tracker.mode == .idle ? "Start activity" : "Return to activity", systemImage: "location.fill")
                 }
                 .buttonStyle(PrimaryButtonStyle())
 
-                HStack(spacing: 10) {
-                    Button(action: showExplore) {
-                        MetricCard(title: "Areas explored", value: history.exploration.count.formatted(), unit: "GPS cells", icon: "map.fill")
-                    }.buttonStyle(.plain)
-                    Button(action: showChallenges) {
-                        MetricCard(title: "Goal streak", value: Engagement.streaks(Engagement.dailySteps(history.archive, todaySteps: motion.steps), goal: goal).current.formatted(), unit: "days", icon: "flame.fill")
-                    }.buttonStyle(.plain)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(DashboardLayout(dashboard).visible) { metric in
+                        dashboardCard(metric)
+                    }
                 }
                 NavigationLink { InsightsView(showPlans: showPlans) } label: {
                     Label("View activity insights", systemImage: "chart.bar.xaxis")
@@ -46,7 +48,7 @@ struct TodayView: View {
                     HStack {
                         Text("This week").font(.headline)
                         Spacer()
-                        Text("Steps / day").font(.caption).foregroundStyle(.secondary)
+                        NavigationLink("Goal settings") { GoalSettingsView() }.font(.caption.weight(.medium))
                     }
                     WeekChart(readings: motion.week, goal: goal)
                     if !motion.week.isEmpty {
@@ -66,11 +68,6 @@ struct TodayView: View {
                 }
                 .padding(16)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 20))
-
-                HStack(spacing: 10) {
-                    MetricCard(title: "Floors climbed", value: Display.count(motion.floors), unit: "floors", icon: "stairs")
-                    MetricCard(title: "Activities", value: history.today.count.formatted(), unit: "today", icon: "figure.walk")
-                }
 
                 if let recent = history.workouts.first {
                     HStack {
@@ -114,82 +111,80 @@ struct TodayView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            Text("Make today count.")
-                .font(.system(size: 32, weight: .bold)).tracking(-1.3)
-                .minimumScaleFactor(0.7)
-            Text("Every step is progress.").font(.subheadline).foregroundStyle(.secondary)
+        HStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Make today count.")
+                    .font(.system(size: 32, weight: .bold)).tracking(-1.3).minimumScaleFactor(0.7)
+            }
+            Spacer(minLength: 0)
+            NavigationLink { DashboardSettingsView() } label: {
+                Image(systemName: "slider.horizontal.3").font(.headline)
+                    .frame(width: 44, height: 44).background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
+            }.accessibilityLabel("Customize dashboard")
         }
     }
 
     private var stepHero: some View {
         let progress = min(1, Double(motion.steps ?? 0) / Double(max(goal, 1)))
-        let activeTime = history.today.reduce(0) { $0 + $1.duration }
-        return VStack(alignment: .leading, spacing: 17) {
+        return VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text("Daily steps").font(.subheadline.weight(.semibold))
+                Text("Daily steps").font(.headline)
                 Spacer()
-                Label("Goal " + goal.formatted(), systemImage: "target").font(.caption.weight(.semibold))
+                Text(motion.steps == nil ? "—" : "\(Int(progress * 100))%").font(.headline).foregroundStyle(Theme.mint)
             }
-            .foregroundStyle(Theme.heroText)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 16) {
-                    stepCount
-                    Spacer(minLength: 0)
-                    progressRing(progress)
-                }
-                VStack(alignment: .leading, spacing: 12) { stepCount; progressRing(progress) }
-            }
-            Divider().overlay(.white.opacity(0.13))
-            HStack(spacing: 14) {
-                heroMetric(icon: "location", value: motion.distanceMeters.map { unit.distance($0) + " " + unit.short } ?? "—", label: "Daily distance")
+            ZStack {
+                Circle().strokeBorder(.white.opacity(0.16), lineWidth: 11)
+                Circle().inset(by: 5.5).trim(from: 0, to: progress)
+                    .stroke(Theme.mint, style: StrokeStyle(lineWidth: 11, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.35), value: progress)
+                VStack(spacing: 5) {
+                    Text(Display.count(motion.steps)).font(.system(size: 37, weight: .bold, design: .rounded)).monospacedDigit()
+                        .minimumScaleFactor(0.45).lineLimit(1)
+                    Text("of \(goal.formatted()) steps").font(.caption).foregroundStyle(Theme.heroText)
+                }.padding(15)
+            }.frame(width: 164, height: 164).frame(maxWidth: .infinity)
+            HStack {
+                Text(motion.steps.map { $0 >= goal ? "Goal reached!" : "\(max(goal - $0, 0).formatted()) steps to goal" } ?? "Enable Motion to see steps")
+                    .font(.subheadline).foregroundStyle(Theme.heroText)
                 Spacer(minLength: 0)
-                heroMetric(icon: "timer", value: activeTime == 0 ? "0 min" : "\(Int(activeTime / 60)) min", label: "Active time")
+                NavigationLink { GoalSettingsView() } label: { Image(systemName: "target").foregroundStyle(Theme.mint).frame(width: 44, height: 44) }
+                    .accessibilityLabel("Edit step goal")
             }
-        }
-        .foregroundStyle(.white)
-        .padding(19)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LinearGradient(colors: [Theme.hero, Theme.heroEnd], startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 24))
-        .accessibilityElement(children: .combine)
+        }.foregroundStyle(.white).padding(19).frame(maxWidth: .infinity, alignment: .leading)
+            .background(LinearGradient(colors: [Theme.hero, Theme.heroEnd], startPoint: .topLeading, endPoint: .bottomTrailing),
+                        in: RoundedRectangle(cornerRadius: 24))
     }
 
-    private var stepCount: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(Display.count(motion.steps))
-                .font(.system(size: 47, weight: .bold)).tracking(-2)
-                .monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
-            Text(motion.steps.map { $0 >= goal ? "Goal reached!" : "\(max(goal - $0, 0).formatted()) steps to goal" } ?? "Enable Motion to see steps")
-                .font(.caption).foregroundStyle(Theme.heroText)
-                .fixedSize(horizontal: false, vertical: true)
+    @ViewBuilder
+    private func dashboardCard(_ metric: DashboardMetric) -> some View {
+        switch metric {
+        case .distance:
+            MetricCard(title: "Distance", value: motion.distanceMeters.map { unit.distance($0) } ?? "—", unit: unit.short, icon: "location")
+        case .activeTime:
+            MetricCard(title: "Active time", value: Int(history.today.reduce(0) { $0 + $1.duration } / 60).formatted(), unit: "min recorded", icon: "timer")
+        case .streak:
+            Button(action: showChallenges) {
+                MetricCard(title: "Goal streak", value: Engagement.streaks(Engagement.dailySteps(history.archive, todaySteps: motion.steps), goal: goal).current.formatted(), unit: "days", icon: "flame.fill")
+            }.buttonStyle(.plain)
+        case .explored:
+            Button(action: showExplore) { MetricCard(title: "Areas explored", value: history.exploration.count.formatted(), unit: "GPS cells", icon: "map.fill") }.buttonStyle(.plain)
+        case .floors:
+            MetricCard(title: "Floors climbed", value: Display.count(motion.floors), unit: "floors", icon: "stairs")
+        case .activities:
+            MetricCard(title: "Activities", value: history.today.count.formatted(), unit: "today", icon: "figure.walk")
         }
     }
 
-    private func progressRing(_ progress: Double) -> some View {
-        ZStack {
-            Circle().strokeBorder(.white.opacity(0.16), lineWidth: 10)
-            Circle().inset(by: 5).trim(from: 0, to: progress)
-                .stroke(Theme.mint, style: StrokeStyle(lineWidth: 10, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-            VStack(spacing: 2) {
-                Text(motion.steps == nil ? "—" : "\(Int(progress * 100))%").font(.system(size: 25, weight: .bold))
-                Text("complete").font(.caption2)
-            }.foregroundStyle(Theme.mint)
-        }.frame(width: 104, height: 104)
-    }
-
-    private func heroMetric(icon: String, value: String, label: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: icon).font(.headline).foregroundStyle(Theme.mint)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(value).font(.headline).minimumScaleFactor(0.65).lineLimit(1)
-                Text(label).font(.caption2).foregroundStyle(Theme.heroText)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    private var suggestionCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Going for a walk?", systemImage: "figure.walk.motion").font(.headline)
+            Text("Stride detected sustained walking. Start a GPS activity if you want to save your route.").font(.subheadline).foregroundStyle(.secondary)
+            Button("Start recording") { suggestions.dismissSuggestion(); tracker.start(kind: .walk, autoPause: autoPause); startTracking() }.buttonStyle(PrimaryButtonStyle())
+            Button("Not now") { suggestions.dismissSuggestion() }.font(.subheadline)
+        }.padding(15).background(Theme.card, in: RoundedRectangle(cornerRadius: 17))
     }
 
     private var membershipBanner: some View {

@@ -9,10 +9,10 @@ struct CompanionSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Home Screen widgets") {
+            Section("Home & Lock Screen widgets") {
                 Toggle("Share activity with widgets", isOn: $widgets)
                 Text(companion.widgetMessage).font(.subheadline)
-                Text("Add the Stride Steps, Streak or Explore widget from the Home Screen widget gallery. Only a local aggregate is shared. Widget refresh timing is controlled by iOS.")
+                Text("Add Steps, Streak or Explore from the Home Screen or Lock Screen widget editor. Only a local aggregate is shared. Values may be visible on a locked phone; iOS controls refresh and privacy redaction.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Live Activities") {

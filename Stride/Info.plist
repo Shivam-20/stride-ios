@@ -25,12 +25,14 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Stride records your location during a walk or run so you can see the route and calculate GPS distance, including when the screen is locked.</string>
 	<key>NSMotionUsageDescription</key>
-	<string>Stride uses your iPhone motion sensor to count steps, estimate daily distance, and count steps during recorded activities.</string>
+	<string>Stride uses your iPhone motion sensor to count steps, estimate daily distance, count steps during recorded activities, and optionally suggest walks while Stride is open.</string>
 	<key>StrideAnnualProductID</key>
 	<string></string>
 	<key>StrideCloudAPIURL</key>
 	<string></string>
 	<key>StrideMonthlyProductID</key>
+	<string></string>
+	<key>StrideOfflineMapURL</key>
 	<string></string>
 	<key>StridePrivacyPolicyURL</key>
 	<string></string>

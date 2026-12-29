@@ -19,6 +19,13 @@ struct ExploreView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 15) {
                 SectionTitle(title: "Explore your world", subtitle: "Discover new areas on your recorded routes.")
+                NavigationLink { OfflineMapsView() } label: {
+                    HStack {
+                        Label("Offline map areas", systemImage: "arrow.down.circle")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption)
+                    }.padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 15))
+                }.buttonStyle(.plain)
                 HStack {
                     Picker("Map layer", selection: $heatmap) {
                         Text("Territory").tag(false)
@@ -92,6 +99,7 @@ struct ChallengesView: View {
     @EnvironmentObject private var membership: MembershipStore
     @AppStorage("stepGoal") private var goal = 8000
     @AppStorage("stride.joinedWeek") private var joinedWeek = 0.0
+    @State private var selectedBadge: Engagement.Badge?
     let showPlans: () -> Void
 
     private var days: [Date: Int] { Engagement.dailySteps(history.archive, todaySteps: motion.steps) }
@@ -116,14 +124,16 @@ struct ChallengesView: View {
                 SectionTitle(title: "Achievements")
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 10)], spacing: 10) {
                     ForEach(badges) { badge in
-                        VStack(spacing: 6) {
-                            Image(systemName: badge.symbol).font(.title2)
-                                .foregroundStyle(badge.earned ? Theme.accent : Color.secondary)
-                            Text(badge.name).font(.subheadline.bold())
-                            Text(badge.requirement).font(.caption2).foregroundStyle(.secondary)
-                            Text(badge.earned ? "Earned" : "Not yet").font(.caption2.weight(.medium))
-                        }.multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 108)
-                            .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 15))
+                        Button { selectedBadge = badge } label: {
+                            VStack(spacing: 6) {
+                                Image(systemName: badge.symbol).font(.title2)
+                                    .foregroundStyle(badge.earned ? Theme.accent : Color.secondary)
+                                Text(badge.name).font(.subheadline.bold())
+                                Text(badge.requirement).font(.caption2).foregroundStyle(.secondary)
+                                Text(badge.earned ? "Earned" : "Not yet").font(.caption2.weight(.medium))
+                            }.multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 108)
+                                .padding(10).background(Theme.card, in: RoundedRectangle(cornerRadius: 15))
+                        }.buttonStyle(.plain)
                     }
                 }
                 Text("Streaks are based on the current goal and available daily readings. Missing days don't count.")
@@ -143,6 +153,7 @@ struct ChallengesView: View {
                 }
             }.padding(20)
         }.background(Theme.background).navigationTitle("Challenges")
+            .sheet(item: $selectedBadge) { badge in AchievementCelebration(badge: badge) }
     }
 
     private var weeklyChallenge: some View {
