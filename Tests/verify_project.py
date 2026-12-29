@@ -21,6 +21,16 @@ for name in source_files:
     assert re.search(r"\bpath\s*=\s*" + re.escape(name) + r";", text), f"Missing source: {name}"
 refs = re.findall(r"isa\s*=\s*PBXFileReference;\s*lastKnownFileType\s*=\s*sourcecode.swift;\s*path\s*=\s*(\S+);", text)
 assert sorted(refs) == source_files
+# A file reference alone is insufficient: every app Swift source must be in
+# the iOS compile phase, and every companion source must be in its own phase.
+swift_ref_by_id = dict(re.findall(r"(?m)^\s*([A-F][A-F0-9]{23}) = \{isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = (\S+);", text))
+build_to_ref = dict(re.findall(r"(?m)^\s*([A-F][A-F0-9]{23}) = \{isa = PBXBuildFile; fileRef = ([A-F][A-F0-9]{23});", text))
+for phase_id, folder in (("C10000000000000000000002", app), ("C10000000000000000000004", root / "StrideWidgets"), ("C10000000000000000000007", root / "StrideWatch")):
+    phase = re.search(rf"{phase_id} = \{{isa = PBXSourcesBuildPhase;[^\n]*files = \((.*?)\);", text, re.S)
+    assert phase, f"Missing compile phase: {folder}"
+    built = {swift_ref_by_id[build_to_ref[entry]] for entry in re.findall(r"[A-F][A-F0-9]{23}", phase.group(1)) if build_to_ref.get(entry) in swift_ref_by_id}
+    expected = {p.name for p in folder.rglob("*.swift")}
+    assert expected <= built, f"Missing compiled sources for {folder}: {expected-built}"
 assert "IPHONEOS_DEPLOYMENT_TARGET = 17.0" in text
 assert "INFOPLIST_FILE = Stride/Info.plist" in text
 assert "ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon" in text
