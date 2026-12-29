@@ -1,0 +1,5 @@
+.env
+node_modules/
+*.p8
+*.pem
+*.cer

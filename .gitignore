@@ -1,0 +1,18 @@
+.DS_Store
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+
+# Private configuration, signing material, dependencies, and generated files
+.env
+.env.*
+!.env.example
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+node_modules/
+__pycache__/
+*.ipa
