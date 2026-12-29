@@ -34,12 +34,72 @@ enum WidgetMetric: String {
 struct StrideWidgetContent: View {
     let entry: StrideEntry
     let metric: WidgetMetric
+    @Environment(\.widgetFamily) private var family
     private let lime = Color(red: 0.85, green: 0.98, blue: 0.57)
     private var valid: WidgetSnapshot? {
         guard let snapshot = entry.snapshot, Calendar.current.isDate(snapshot.date, inSameDayAs: entry.date) else { return nil }
         return snapshot
     }
     var body: some View {
+        Group {
+            switch family {
+            case .accessoryCircular:
+                if metric == .steps {
+                    Gauge(value: progress) {
+                        Image(systemName: metric.icon)
+                    } currentValueLabel: {
+                        Text(compactValue).font(.caption2.bold()).minimumScaleFactor(0.5)
+                    }.gaugeStyle(.accessoryCircular)
+                } else {
+                    ZStack {
+                        AccessoryWidgetBackground()
+                        VStack(spacing: 2) {
+                            Image(systemName: metric.icon).font(.caption)
+                            Text(compactValue).font(.caption.bold()).minimumScaleFactor(0.5)
+                        }
+                    }
+                }
+            case .accessoryRectangular:
+                VStack(alignment: .leading, spacing: 3) {
+                    Label(metric.rawValue, systemImage: metric.icon).font(.caption)
+                    Text(fullValue).font(.headline).minimumScaleFactor(0.6).lineLimit(1)
+                    if metric == .steps, valid?.steps != nil { ProgressView(value: progress) }
+                    else { Text(valid == nil ? "Open Stride" : "Local activity").font(.caption2) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            case .accessoryInline:
+                Label(fullValue, systemImage: metric.icon)
+            default:
+                homeContent
+            }
+        }.privacySensitive()
+            .containerBackground(for: .widget) { Color(red: 0.08, green: 0.22, blue: 0.14) }
+    }
+
+    private var progress: Double {
+        guard let snapshot = valid else { return 0 }
+        switch metric {
+        case .steps: return min(1, max(0, Double(snapshot.steps ?? 0) / Double(max(1, snapshot.goal))))
+        case .streak: return min(1, Double(max(0, snapshot.streak)) / 7)
+        case .explore: return Double(max(0, snapshot.cells) % 10) / 10
+        }
+    }
+    private var compactValue: String {
+        guard let snapshot = valid else { return "—" }
+        switch metric {
+        case .steps: return snapshot.steps.map { $0.formatted(.number.notation(.compactName)) } ?? "—"
+        case .streak: return String(snapshot.streak)
+        case .explore: return String(snapshot.cells)
+        }
+    }
+    private var fullValue: String {
+        guard let snapshot = valid else { return "Stride —" }
+        switch metric {
+        case .steps: return snapshot.steps.map { $0.formatted() + " steps" } ?? "— steps"
+        case .streak: return "\(snapshot.streak) day streak"
+        case .explore: return "\(snapshot.cells) areas"
+        }
+    }
+    private var homeContent: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack { Text("stride.").font(.headline.bold()); Spacer(); Image(systemName: metric.icon).foregroundStyle(lime) }
             Spacer(minLength: 0)
@@ -63,7 +123,6 @@ struct StrideWidgetContent: View {
             }
         }
         .foregroundStyle(.white)
-        .containerBackground(for: .widget) { Color(red: 0.08, green: 0.22, blue: 0.14) }
     }
 }
 struct ProgressWidget: Widget {
@@ -73,7 +132,7 @@ struct ProgressWidget: Widget {
             StrideWidgetContent(entry: entry, metric: metric)
         }.configurationDisplayName("Stride " + metric.rawValue)
             .description("Your local Stride activity summary.")
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 

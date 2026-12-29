@@ -1,6 +1,6 @@
 # Stride — iPhone step and route tracker
 
-Stride 2.1 is a native iPhone app written with SwiftUI, with an offline-first design and optional paid Stride Plus cloud synchronization. Minimum deployment target: iOS 17.0. The free mode needs no account, app-owned server, API key, or HealthKit entitlement.
+Stride 2.2 is a native iPhone app written with SwiftUI, with an offline-first design and optional paid Stride Plus cloud synchronization. Minimum deployment target: iOS 17.0. The free mode needs no account, app-owned server, API key, or HealthKit entitlement.
 
 ## Membership modes
 
@@ -14,11 +14,13 @@ Stride 2.1 is a native iPhone app written with SwiftUI, with an offline-first de
 | Tracking without internet | Yes | Yes |
 | Explore Map, achievements, streaks and weekly missions | Yes | Yes |
 | Route replay and basic insights | Yes | Yes |
-| Widgets, Live Activities and paired Watch controller | Yes | Yes |
+| Widgets (Home and Lock Screen), Live Activities and paired Watch controller | Yes | Yes |
+| Personalization, foreground walk suggestions, Siri shortcuts | Yes | Yes |
+| Download/import licensed offline vector map packages | Yes | Yes |
 | Repeat-visit heatmaps, 30-day reports, supported on-device AI | No | Yes |
 | Invite-only group challenges and opt-in weekly totals | No | Yes |
 
-GPS can record without network access, but Apple Maps imagery is not guaranteed to be available offline. Both modes write the same on-device archive first; sync is optional and never blocks a recording. The approved design uses forest green, lime, adaptive cards, a large step progress ring, route previews, and a plan screen. Prices from the concept are illustrative; actual subscription prices must be set in App Store Connect.
+GPS can record without network access, but Apple Maps imagery is not guaranteed to be available offline. Stride 2.2 can instead draw a saved, attributed vector map package entirely on the phone; map packages must be supplied by a licensed provider or imported from Files. Both modes write the same on-device archive first; sync is optional and never blocks a recording. The approved design uses forest green, lime, adaptive cards, a large step progress ring, route previews, and a plan screen. Prices from the concept are illustrative; actual subscription prices must be set in App Store Connect.
 
 The supplied project contains the cloud client and an optional Node.js/MySQL service in `CloudServer/`. It is **not deployed or connected to a real Apple merchant account**. The Buy Premium button stays disabled until the service address, product IDs, privacy and terms links and App Store products are configured. Offline functionality does not depend on that configuration.
 
@@ -33,7 +35,7 @@ See [CloudServer/README.md](CloudServer/README.md) for deployment, App Store con
 - **History:** completed walks stored locally, 7-day/30-day/all-time filters, activity-type filter, distance-by-day chart, personal bests in the selected range, distance splits, route details, GPX export, and individual deletion.
 - **Settings:** daily step goal, kilometers/miles, optional daily local reminder at a chosen time, automatic pause preference, permission state, and privacy information.
 - **Recovery:** automatic local checkpoints let an interrupted walk reopen paused, without inventing movement after the last saved checkpoint.
-- Light/dark system appearance, accessibility labels, a native app icon, and a choice of free local storage or opt-in Plus cloud backup.
+- System/light/dark/AMOLED appearance, configurable dashboard, replayable onboarding, animated achievement cards, personalized goal controls, optional foreground walk suggestions, Siri/App Shortcuts, Lock Screen widgets, and native app icon.
 
 ## Install on your iPhone
 
@@ -141,6 +143,47 @@ python3 Tests/verify_project.py
 The project was created and structurally checked in a Linux environment. The iOS SDK and Xcode were not available, so Swift compilation, simulator launch, device testing, and code signing have not been performed. Xcode may expose issues requiring changes. This archive contains source code, not a signed IPA.
 
 GPS results are approximate and depend on the device, permissions, and reception. Background tracking is subject to iOS lifecycle and authorization rules. An unfinished walk can recover through its last successful checkpoint, but the most recent unsaved interval can be lost on abrupt termination, and recovery cannot track movement while the process was stopped. No HealthKit integration, standalone Apple Watch fitness recording, calorie estimates, guaranteed offline map-tile downloads, turn-by-turn navigation, or App Store submission is included. Cloud sync client/server code is included, but deployment, subscription purchase, real account sign-in and multi-device cloud tests have not been performed. Server archive tests and syntax checks passed; no dependency installation or real DB/Apple API integration test has been performed.
+
+## Stride 2.2 experience release
+
+The approved UI is implemented in the native SwiftUI screens. All preferences remain on-device in UserDefaults.
+
+- **Personalize:** Profile → Appearance (System, Light, Dark or AMOLED); changing the theme refreshes navigation without resetting the app-owned tracker. Today → sliders icon lets you show, hide and reorder all six statistic cards. The step ring, history and insights remain available.
+- **Goal:** edit with quick presets and an adjustable 500–40,000 slider, retaining existing goals and the original local archive. Goals are user preferences, not health recommendations.
+- **Onboarding:** first-run introduction with Skip and goal customization; replay from Profile. Animations and achievement cards respect Reduce Motion. No sign-in or permission prompt is required to dismiss onboarding.
+- **Walk suggestions:** optional Core Motion activity classification while Stride is foregrounded, idle and Motion permission is granted. After one minute of sustained reliable walking, a prompt offers to start GPS recording. It never silently starts a route, never records in the background on your behalf, stops when the app is inactive, and has a ten-minute repeat cooldown. Actual timing and permissions need an iPhone test.
+- **Siri & Shortcuts:** native App Intents for Start walk, Pause walk, Finish walk, open Today and open Explore. They open the app; the normal tracker permissions and foreground checks still apply. Today opens the activity screen rather than speaking a potentially private step total. Test cold starts, first-run onboarding and denied permissions.
+- **Lock Screen widgets:** Steps, Streak and Explore have circular, rectangular and inline widget families, backed by the existing opt-in local snapshot and marked privacy-sensitive. Enable widget sharing in Profile → Devices & widgets, then add from the iOS Lock Screen editor. iOS controls visibility and refresh frequency.
+- **Offline maps:** Explore → Offline map areas downloads a user-confirmed HTTPS map package or imports one from Files. Select a downloaded area in Track's Map source picker to draw it with the recorded GPS route. Saved vectors pan and zoom without network requests. Deleting a map does not delete workouts.
+
+### Offline map package configuration
+
+There is deliberately **no default map-provider endpoint** and no scraping/prefetching of Apple Maps or any public tile server. Online maps still use Apple MapKit. To make a real region downloadable, obtain GeoJSON from a provider that specifically licenses offline redistribution; comply with its attribution and license obligations. Convert supported line and simple exterior-polygon geometry with the included tool, then host the resulting JSON on your own authorized HTTPS static server or import it directly from Files.
+
+```bash
+python3 Tools/build_offline_map.py licensed-region.geojson walking-area.json \
+  --name "Walking area" --attribution "Required provider attribution" \
+  --license-url "https://your-provider.example/license"
+```
+
+Set `StrideOfflineMapURL` in the app Info.plist to an actual authorized package URL (optional; users can enter a URL). Package schema 1 has `name`, `attribution`, `licenseURL`, and `paths` with kinds road, trail, water, waterArea, park or building and longitude/latitude coordinates. Source GeoJSON may use standard OSM-like highway/waterway/leisure/building tags or an explicit `stride_kind`. Unrecognized geometry and polygons with holes are skipped; crop large data into modest areas. Maximum three packages, 8 MiB, 5,000 paths and 100,000 points per package. This is a local vector overview with attribution, **not** satellite imagery, geocoding, road labels, downloadable Apple maps, or a routing engine. User confirmation names the download host. Packages are protected on device, excluded from backup and never included in activity sync.
+
+### Phase 1 verification
+
+Run the existing structural and cloud checks, plus the mapper unit tests:
+
+```bash
+python3 Tests/verify_project.py
+python3 -m unittest discover -s Tests -p 'test_*.py'
+(cd CloudServer && npm run check && npm test)
+# macOS, pure model checks:
+swiftc Stride/Models/ExperiencePreferences.swift Stride/Models/OfflineMapModels.swift Tests/ExperienceChecks.swift -o /tmp/stride-experience-checks
+/tmp/stride-experience-checks
+# macOS with Xcode and iOS/watchOS SDKs:
+xcodebuild -project Stride.xcodeproj -scheme Stride -configuration Debug -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+```
+
+Before merging: test appearance with recording active, VoiceOver and Dynamic Type, first launch and onboarding replay, card ordering after relaunch, real motion suggestions, Siri cold launch, Lock Screen widgets with sharing on/off, download/import/delete from a licensed HTTPS server, offline viewing and recorded route overlay in airplane mode, and the existing Watch/Plus flows. No production map endpoint, Apple team or App Store purchases are configured in this repository.
 
 ## Stride 2.1 engagement release
 

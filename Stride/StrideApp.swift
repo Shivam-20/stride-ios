@@ -8,6 +8,10 @@ struct StrideApp: App {
     @StateObject private var history = WorkoutStore()
     @StateObject private var membership = MembershipStore()
     @StateObject private var companion = DeviceCompanionStore()
+    @StateObject private var suggestion = WalkSuggestionStore()
+    @StateObject private var offlineMaps = OfflineMapStore()
+    @AppStorage(StrideAppearance.key) private var appearance: StrideAppearance = .system
+    @AppStorage("stride.walkSuggestions") private var walkSuggestions = false
     @AppStorage("stride.widgetSharing") private var widgetSharing = false
     @AppStorage("stride.liveActivities") private var liveActivities = false
     @AppStorage("stride.watchCompanion") private var watchCompanion = false
@@ -17,11 +21,15 @@ struct StrideApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .id(appearance)
+                .preferredColorScheme(appearance.scheme)
                 .environmentObject(motion)
                 .environmentObject(tracker)
                 .environmentObject(history)
                 .environmentObject(membership)
                 .environmentObject(companion)
+                .environmentObject(suggestion)
+                .environmentObject(offlineMaps)
                 .tint(Theme.accent)
                 .onAppear {
                     motion.archiveReading = { [weak history = history] date, steps, distance, floors in
@@ -32,10 +40,14 @@ struct StrideApp: App {
                     membership.start(store: history)
                     motion.refreshIfAllowed()
                     tracker.reconcile(with: history)
+                    configureSuggestion()
                 }
                 .onChange(of: history.revision) { _, _ in membership.scheduleSync(); companion.refresh() }
                 .onChange(of: history.workouts.map(\.id)) { _, _ in companion.refresh(force: true) }
-                .onChange(of: tracker.mode) { _, _ in companion.refresh(force: true) }
+                .onChange(of: tracker.mode) { _, _ in companion.refresh(force: true); configureSuggestion() }
+                .onChange(of: tracker.awaitingPermission) { _, _ in configureSuggestion() }
+                .onChange(of: walkSuggestions) { _, _ in configureSuggestion() }
+                .onChange(of: motion.authorization) { _, _ in configureSuggestion() }
                 .onChange(of: tracker.elapsed) { _, _ in companion.refresh() }
                 .onChange(of: motion.steps) { _, _ in companion.refresh() }
                 .onChange(of: goal) { _, _ in companion.refresh(force: true) }
@@ -44,6 +56,7 @@ struct StrideApp: App {
                 .onChange(of: watchCompanion) { _, _ in companion.refresh(force: true) }
                 .onChange(of: scenePhase) { _, phase in
                     companion.setForeground(phase == .active)
+                    configureSuggestion()
                     if phase == .active {
                         motion.refreshIfAllowed()
                         tracker.reconcile(with: history)
@@ -54,5 +67,9 @@ struct StrideApp: App {
                     }
                 }
         }
+    }
+
+    private func configureSuggestion() {
+        suggestion.configure(enabled: walkSuggestions, foreground: scenePhase == .active, idle: tracker.mode == .idle && !tracker.awaitingPermission)
     }
 }

@@ -7,14 +7,14 @@ enum Theme {
     }
     static let accent = adaptive(UIColor(red: 0.14, green: 0.42, blue: 0.26, alpha: 1),
                                  UIColor(red: 0.68, green: 0.87, blue: 0.61, alpha: 1))
-    static let background = adaptive(UIColor(red: 0.95, green: 0.96, blue: 0.93, alpha: 1),
-                                     UIColor(red: 0.07, green: 0.10, blue: 0.08, alpha: 1))
-    static let card = adaptive(.white, UIColor(red: 0.13, green: 0.17, blue: 0.14, alpha: 1))
-    static let soft = adaptive(UIColor(red: 0.89, green: 0.94, blue: 0.87, alpha: 1),
-                               UIColor(red: 0.19, green: 0.28, blue: 0.20, alpha: 1))
+    static var background: Color { if UserDefaults.standard.string(forKey: StrideAppearance.key) == "amoled" { return .black }; return adaptive(UIColor(red: 0.95, green: 0.96, blue: 0.93, alpha: 1),
+                                     UIColor(red: 0.07, green: 0.10, blue: 0.08, alpha: 1)) }
+    static var card: Color { if UserDefaults.standard.string(forKey: StrideAppearance.key) == "amoled" { return Color(white: 0.055) }; return adaptive(.white, UIColor(red: 0.13, green: 0.17, blue: 0.14, alpha: 1)) }
+    static var soft: Color { if UserDefaults.standard.string(forKey: StrideAppearance.key) == "amoled" { return Color(red: 0.07, green: 0.15, blue: 0.10) }; return adaptive(UIColor(red: 0.89, green: 0.94, blue: 0.87, alpha: 1),
+                               UIColor(red: 0.19, green: 0.28, blue: 0.20, alpha: 1)) }
     static let hero = Color(red: 0.08, green: 0.19, blue: 0.14)
     static let heroEnd = Color(red: 0.11, green: 0.29, blue: 0.20)
-    static let mint = Color(red: 0.85, green: 0.98, blue: 0.57)
+    static let mint = Color(red: 0.78, green: 0.96, blue: 0.67)
     static let heroText = Color(red: 0.73, green: 0.84, blue: 0.75)
 }
 
