@@ -12,6 +12,7 @@ final class DeviceCompanionStore: NSObject, ObservableObject, WCSessionDelegate 
     @Published private(set) var liveMessage = "Live Activities are off."
     private weak var tracker: WalkTracker?
     private weak var history: WorkoutStore?
+    private weak var life: LifeStore?
     private weak var motion: DailyMotionStore?
     private var foreground = false
     private var lastWatch = Date.distantPast
@@ -22,8 +23,8 @@ final class DeviceCompanionStore: NSObject, ObservableObject, WCSessionDelegate 
     private var activated = false
     private let defaults = UserDefaults.standard
 
-    func attach(tracker: WalkTracker, history: WorkoutStore, motion: DailyMotionStore) {
-        self.tracker = tracker; self.history = history; self.motion = motion
+    func attach(tracker: WalkTracker, history: WorkoutStore, motion: DailyMotionStore, life: LifeStore) {
+        self.tracker = tracker; self.history = history; self.motion = motion; self.life = life
         if !activated && WCSession.isSupported() {
             activated = true
             WCSession.default.delegate = self
@@ -45,7 +46,7 @@ final class DeviceCompanionStore: NSObject, ObservableObject, WCSessionDelegate 
                 let goal = max(1, defaults.object(forKey: "stepGoal") as? Int ?? 8000)
                 let steps = Engagement.dailySteps(history.archive, todaySteps: motion.steps)
                 let snapshot = WidgetSnapshot(date: Calendar.current.startOfDay(for: now), savedAt: now,
-                    steps: motion.steps, goal: goal, streak: Engagement.streaks(steps, goal: goal).current,
+                    steps: motion.steps, goal: goal, streak: Engagement.streaks(steps, goal: goal, recoveryDays: life?.state.recoveryDays ?? []).current,
                     cells: history.exploration.count)
                 do {
                     try WidgetSnapshotFile.save(snapshot)

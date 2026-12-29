@@ -8,6 +8,7 @@ struct TodayView: View {
     @EnvironmentObject private var motion: DailyMotionStore
     @EnvironmentObject private var tracker: WalkTracker
     @EnvironmentObject private var history: WorkoutStore
+    @EnvironmentObject private var life: LifeStore
     @EnvironmentObject private var membership: MembershipStore
     @AppStorage("stepGoal") private var goal = 8000
     @AppStorage(DashboardLayout.key) private var dashboard = DashboardLayout.defaultValue
@@ -35,6 +36,18 @@ struct TodayView: View {
                 }
                 .buttonStyle(PrimaryButtonStyle())
 
+                NavigationLink { LifeView() } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "tree.fill").font(.title2).foregroundStyle(Theme.mint)
+                            .frame(width: 50, height: 50).background(Theme.heroEnd, in: RoundedRectangle(cornerRadius: 14))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Stride Life").font(.headline).foregroundStyle(.white)
+                            Text("Your village, memories and next adventure").font(.caption).foregroundStyle(Theme.heroText)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").foregroundStyle(Theme.mint)
+                    }.padding(15).background(Theme.hero, in: RoundedRectangle(cornerRadius: 20))
+                }.buttonStyle(.plain)
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     ForEach(DashboardLayout(dashboard).visible) { metric in
                         dashboardCard(metric)
@@ -179,7 +192,7 @@ struct TodayView: View {
             MetricCard(title: "Active time", value: Int(history.today.reduce(0) { $0 + $1.duration } / 60).formatted(), unit: "min recorded", icon: "timer")
         case .streak:
             Button(action: showChallenges) {
-                MetricCard(title: "Goal streak", value: Engagement.streaks(Engagement.dailySteps(history.archive, todaySteps: motion.steps), goal: goal).current.formatted(), unit: "days", icon: "flame.fill")
+                MetricCard(title: "Goal streak", value: Engagement.streaks(Engagement.dailySteps(history.archive, todaySteps: motion.steps), goal: goal, recoveryDays: life.state.recoveryDays).current.formatted(), unit: "days", icon: "flame.fill")
             }.buttonStyle(.plain)
         case .explored:
             Button(action: showExplore) { MetricCard(title: "Areas explored", value: history.exploration.count.formatted(), unit: "GPS cells", icon: "map.fill") }.buttonStyle(.plain)

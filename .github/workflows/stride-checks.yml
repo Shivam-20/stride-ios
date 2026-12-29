@@ -46,6 +46,8 @@ jobs:
           /tmp/stride-adventure
           swiftc -swift-version 5 Stride/Models/ActivityModels.swift Stride/Models/EngagementModels.swift Stride/Models/AdventureModels.swift Stride/Models/AdventureArchiveData.swift Tests/AdventureArchiveChecks.swift -o /tmp/stride-adventure-archive
           /tmp/stride-adventure-archive
+          swiftc -swift-version 5 Stride/Models/ActivityModels.swift Stride/Models/EngagementModels.swift Stride/Models/AdventureModels.swift Stride/Models/AdventureArchiveData.swift Stride/Models/LifeModels.swift Stride/Models/LifeArchiveData.swift Tests/LifeChecks.swift -o /tmp/stride-life
+          /tmp/stride-life
           swiftc -swift-version 5 Stride/Models/ExperiencePreferences.swift Stride/Models/OfflineMapModels.swift Tests/ExperienceChecks.swift -o /tmp/stride-experience
           /tmp/stride-experience
           swiftc -swift-version 5 Stride/Models/ActivityModels.swift Stride/Models/EngagementModels.swift Tests/EngagementChecks.swift -o /tmp/stride-engagement

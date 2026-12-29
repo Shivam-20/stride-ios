@@ -11,6 +11,7 @@ struct StrideApp: App {
     @StateObject private var suggestion = WalkSuggestionStore()
     @StateObject private var offlineMaps = OfflineMapStore()
     @StateObject private var adventures = AdventureStore()
+    @StateObject private var life = LifeStore()
     @AppStorage(StrideAppearance.key) private var appearance: StrideAppearance = .system
     @AppStorage("stride.walkSuggestions") private var walkSuggestions = false
     @AppStorage("stride.widgetSharing") private var widgetSharing = false
@@ -32,12 +33,14 @@ struct StrideApp: App {
                 .environmentObject(suggestion)
                 .environmentObject(offlineMaps)
                 .environmentObject(adventures)
+                .environmentObject(life)
                 .tint(Theme.accent)
                 .onAppear {
                     motion.archiveReading = { [weak history = history] date, steps, distance, floors in
                         history?.recordDaily(date: date, steps: steps, distanceMeters: distance, floors: floors)
                     }
-                    companion.attach(tracker: tracker, history: history, motion: motion)
+                    companion.attach(tracker: tracker, history: history, motion: motion, life: life)
+                    reconcileLife()
                     companion.setForeground(scenePhase == .active)
                     membership.start(store: history)
                     motion.refreshIfAllowed()
@@ -45,7 +48,8 @@ struct StrideApp: App {
                     configureSuggestion()
                 }
                 .onChange(of: history.revision) { _, _ in membership.scheduleSync(); companion.refresh() }
-                .onChange(of: history.workoutRevision) { _, _ in companion.refresh(force: true) }
+                .onChange(of: history.workoutRevision) { _, _ in reconcileLife(); companion.refresh(force: true) }
+                .onChange(of: life.state.recoveryDays) { _, _ in companion.refresh(force: true) }
                 .onChange(of: tracker.mode) { _, _ in companion.refresh(force: true); configureSuggestion() }
                 .onChange(of: tracker.awaitingPermission) { _, _ in configureSuggestion() }
                 .onChange(of: walkSuggestions) { _, _ in configureSuggestion() }
@@ -69,6 +73,10 @@ struct StrideApp: App {
                     }
                 }
         }
+    }
+
+    private func reconcileLife() {
+        life.reconcile(retainedIDs: Set(history.workouts.map(\.id)).subtracting(history.archive.deletedWorkoutIDs), archiveAvailable: history.canSync)
     }
 
     private func configureSuggestion() {

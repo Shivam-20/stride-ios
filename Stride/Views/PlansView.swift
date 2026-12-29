@@ -142,6 +142,8 @@ struct PlansView: View {
             feature("Restore your recorded history on a new device")
             feature("Advanced exploration, monthly reports and on-device AI")
             feature("Optional private group challenges")
+            feature("Expanded Life village and adaptive walking challenges")
+            Text("Life photos and preferences remain on this device.").font(.caption).foregroundStyle(.secondary)
             if !membership.products.isEmpty {
                 ForEach(membership.products.sorted { $0.id == membership.monthlyID && $1.id != membership.monthlyID }) { product in
                     Button {
