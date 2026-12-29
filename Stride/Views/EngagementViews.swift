@@ -19,6 +19,14 @@ struct ExploreView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 15) {
                 SectionTitle(title: "Explore your world", subtitle: "Discover new areas on your recorded routes.")
+                NavigationLink { AdventuresView(initialSection: .territory) } label: {
+                    HStack {
+                        Label("Territory & Adventures", systemImage: "flag.fill").font(.headline)
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.caption)
+                    }.foregroundStyle(Theme.mint).padding(15)
+                        .background(Theme.hero, in: RoundedRectangle(cornerRadius: 17))
+                }.buttonStyle(.plain)
                 NavigationLink { OfflineMapsView() } label: {
                     HStack {
                         Label("Offline map areas", systemImage: "arrow.down.circle")
@@ -86,7 +94,7 @@ struct ExploreView: View {
         }.background(Theme.background).navigationTitle("Explore")
         .onAppear { refresh() }
         .onChange(of: history.revision) { _, _ in refresh() }
-        .onChange(of: history.workouts.map(\.id)) { _, _ in refresh() }
+        .onChange(of: history.workoutRevision) { _, _ in refresh() }
     }
 
     private func refresh() { visits = history.exploration }
@@ -121,6 +129,20 @@ struct ChallengesView: View {
                 }.padding(19).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.hero, in: RoundedRectangle(cornerRadius: 22))
                 weeklyChallenge
+                NavigationLink { AdventuresView(initialSection: .journeys) } label: {
+                    HStack {
+                        Label("Virtual journeys", systemImage: "flag.checkered").font(.headline)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption)
+                    }.padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 15))
+                }.buttonStyle(.plain)
+                NavigationLink { AdventuresView(initialSection: .records) } label: {
+                    HStack {
+                        Label("Personal records", systemImage: "trophy.fill").font(.headline)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption)
+                    }.padding(14).background(Theme.card, in: RoundedRectangle(cornerRadius: 15))
+                }.buttonStyle(.plain)
                 SectionTitle(title: "Achievements")
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), spacing: 10)], spacing: 10) {
                     ForEach(badges) { badge in

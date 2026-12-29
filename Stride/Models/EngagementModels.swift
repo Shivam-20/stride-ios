@@ -43,7 +43,8 @@ enum Engagement {
         for workout in workouts {
             var visited: [ExploreCell: (Date, Date)] = [:]
             for point in workout.segments.lazy.flatMap(\.points) {
-                guard let cell = ExploreCell(latitude: point.latitude, longitude: point.longitude) else { continue }
+                guard point.timestamp.timeIntervalSinceReferenceDate.isFinite,
+                      let cell = ExploreCell(latitude: point.latitude, longitude: point.longitude) else { continue }
                 if let dates = visited[cell] {
                     visited[cell] = (min(dates.0, point.timestamp), max(dates.1, point.timestamp))
                 } else {

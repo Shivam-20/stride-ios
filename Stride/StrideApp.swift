@@ -10,6 +10,7 @@ struct StrideApp: App {
     @StateObject private var companion = DeviceCompanionStore()
     @StateObject private var suggestion = WalkSuggestionStore()
     @StateObject private var offlineMaps = OfflineMapStore()
+    @StateObject private var adventures = AdventureStore()
     @AppStorage(StrideAppearance.key) private var appearance: StrideAppearance = .system
     @AppStorage("stride.walkSuggestions") private var walkSuggestions = false
     @AppStorage("stride.widgetSharing") private var widgetSharing = false
@@ -30,6 +31,7 @@ struct StrideApp: App {
                 .environmentObject(companion)
                 .environmentObject(suggestion)
                 .environmentObject(offlineMaps)
+                .environmentObject(adventures)
                 .tint(Theme.accent)
                 .onAppear {
                     motion.archiveReading = { [weak history = history] date, steps, distance, floors in
@@ -43,7 +45,7 @@ struct StrideApp: App {
                     configureSuggestion()
                 }
                 .onChange(of: history.revision) { _, _ in membership.scheduleSync(); companion.refresh() }
-                .onChange(of: history.workouts.map(\.id)) { _, _ in companion.refresh(force: true) }
+                .onChange(of: history.workoutRevision) { _, _ in companion.refresh(force: true) }
                 .onChange(of: tracker.mode) { _, _ in companion.refresh(force: true); configureSuggestion() }
                 .onChange(of: tracker.awaitingPermission) { _, _ in configureSuggestion() }
                 .onChange(of: walkSuggestions) { _, _ in configureSuggestion() }

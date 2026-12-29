@@ -125,15 +125,25 @@ struct StrideWidgetContent: View {
         .foregroundStyle(.white)
     }
 }
-struct ProgressWidget: Widget {
-    let metric: WidgetMetric
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "Stride" + metric.rawValue, provider: StrideTimeline()) { entry in
-            StrideWidgetContent(entry: entry, metric: metric)
-        }.configurationDisplayName("Stride " + metric.rawValue)
-            .description("Your local Stride activity summary.")
-            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
-    }
+// WidgetKit requires each Widget type to have a zero-argument initializer.
+// Keep stable kinds and separate discoverable types while sharing rendering.
+@MainActor
+private func progressConfiguration(_ metric: WidgetMetric) -> some WidgetConfiguration {
+    StaticConfiguration(kind: "Stride" + metric.rawValue, provider: StrideTimeline()) { entry in
+        StrideWidgetContent(entry: entry, metric: metric)
+    }.configurationDisplayName("Stride " + metric.rawValue)
+        .description("Your local Stride activity summary.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+}
+
+struct StepsWidget: Widget {
+    var body: some WidgetConfiguration { progressConfiguration(.steps) }
+}
+struct StreakWidget: Widget {
+    var body: some WidgetConfiguration { progressConfiguration(.streak) }
+}
+struct ExploreWidget: Widget {
+    var body: some WidgetConfiguration { progressConfiguration(.explore) }
 }
 
 struct StrideActivityWidget: Widget {
@@ -180,9 +190,9 @@ struct StrideActivityWidget: Widget {
 @main
 struct StrideWidgets: WidgetBundle {
     var body: some Widget {
-        ProgressWidget(metric: .steps)
-        ProgressWidget(metric: .streak)
-        ProgressWidget(metric: .explore)
+        StepsWidget()
+        StreakWidget()
+        ExploreWidget()
         StrideActivityWidget()
     }
 }

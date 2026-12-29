@@ -1,0 +1,56 @@
+name: Stride verification
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+      - 'fix/**'
+      - 'chore/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stride-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Structure and map package tests
+        run: |
+          python3 Tests/verify_project.py
+          python3 -m unittest discover -s Tests -p 'test_*.py'
+      - name: Cloud tests
+        working-directory: CloudServer
+        run: |
+          npm run check
+          npm test
+  native:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Swift model and archive checks
+        run: |
+          swiftc -swift-version 5 Stride/Models/AdventureModels.swift Tests/AdventureChecks.swift -o /tmp/stride-adventure
+          /tmp/stride-adventure
+          swiftc -swift-version 5 Stride/Models/ActivityModels.swift Stride/Models/EngagementModels.swift Stride/Models/AdventureModels.swift Stride/Models/AdventureArchiveData.swift Tests/AdventureArchiveChecks.swift -o /tmp/stride-adventure-archive
+          /tmp/stride-adventure-archive
+          swiftc -swift-version 5 Stride/Models/ExperiencePreferences.swift Stride/Models/OfflineMapModels.swift Tests/ExperienceChecks.swift -o /tmp/stride-experience
+          /tmp/stride-experience
+          swiftc -swift-version 5 Stride/Models/ActivityModels.swift Stride/Models/EngagementModels.swift Tests/EngagementChecks.swift -o /tmp/stride-engagement
+          /tmp/stride-engagement
+      - name: Unsigned iOS and embedded companion build
+        run: |
+          xcodebuild -version
+          xcodebuild -project Stride.xcodeproj -scheme Stride -configuration Debug -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
