@@ -128,6 +128,7 @@ assert "AppShortcutsProvider" in smart and "ShortcutRouter.shared" in root_view
 assert "session.bytes(from: url)" in offline and "package.paths" in offline and "isExcludedFromBackup = true" in offline
 assert "byteLimit" in offline_model and "secureURL" in offline_model and "StrideOfflineMapURL" in info
 assert all(x in widgets for x in (".accessoryCircular", ".accessoryRectangular", ".accessoryInline", ".privacySensitive()"))
+assert all(f"struct {name}: Widget" in widgets for name in ("StepsWidget", "StreakWidget", "ExploreWidget"))
 assert "OfflineAreaCanvas(package: selected.package, routes: tracker.segments)" in (app / "Views/TrackView.swift").read_text()
 assert "WelcomeExperience" in root_view and "selectedBadge" in engagement
 # Phase 2: local data entry points and persistence isolation.
